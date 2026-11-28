@@ -166,12 +166,18 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   titel(`Verlauf${lang.length > 1 ? ` der letzten ${lang.length} Monate` : ''}`, 228 + dv);
   const cx0 = L + 11; const cx1 = R - 2; const cy0 = 238 + dv; const cy1 = Math.max(cy0 + 20, 281);
   const werte = lang.map((d) => d.wert);
-  const max = Math.max(...werte, 10) * 1.18;
-  const stufe = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find((s) => max / s <= 4) || 10000;
-  const py = (v) => cy1 - ((cy1 - cy0) * v) / max;
+  // Mehrere Monate: Achse wie bei Aktienkursen auf den Bereich der Werte herangezoomt; ein Monat: Säule ab 0
+  let lo = 0; let hi = Math.max(...werte, 10) * 1.18;
+  if (lang.length > 1) {
+    const mn = Math.min(...werte); const mx = Math.max(...werte);
+    const spanne = Math.max(mx - mn, mx * 0.1);
+    lo = Math.max(0, mn - spanne * 0.45); hi = mx + spanne * 0.6;
+  }
+  const stufe = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].find((s) => (hi - lo) / s <= 4) || 10000;
+  const py = (v) => cy1 - ((cy1 - cy0) * (v - lo)) / (hi - lo);
   const px = (i) => (lang.length === 1 ? (cx0 + cx1) / 2 : cx0 + 6 + ((cx1 - cx0 - 12) * i) / (lang.length - 1));
   doc.setLineWidth(0.2);
-  for (let v = 0; v <= max; v += stufe) {
+  for (let v = Math.ceil(lo / stufe) * stufe; v <= hi; v += stufe) {
     farbe(v === 0 ? LINIE : SPUR, 'draw'); doc.line(cx0, py(v), cx1, py(v));
     text(Z0.format(v), cx0 - 2, py(v) + 1, { size: 7.5, c: HELL, align: 'right' });
   }
@@ -189,7 +195,7 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       doc.circle(px(i), py(d.wert), 1.25, 'FD');
     }
     text(eur0(d.wert), px(i), py(d.wert) - 2.6, { size: 7.5, fett: true, align: 'center' });
-    text(`${MON[Number(d.monat.slice(5)) - 1]}${Number(d.monat.slice(5)) === 1 || i === 0 ? ` ${d.monat.slice(2, 4)}` : ''}`, px(i), cy1 + 4.5, { size: 7.5, c: GRAU, align: 'center' });
+    text(`${MON[Number(d.monat.slice(5)) - 1]} ${d.monat.slice(2, 4)}`, px(i), cy1 + 4.5, { size: 7.5, c: GRAU, align: 'center' });
   });
   const volle = lang.filter((d) => d.monat !== monatKey(jetzt));
   const basis = volle.length ? volle : lang;
