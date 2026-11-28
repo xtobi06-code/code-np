@@ -48,7 +48,7 @@ function verbindungHtml() {
   <div class="gruppe">
     <div class="zeile"><span class="lbl">Konto</span><input id="c-owner" value="${esc(c.owner)}" autocapitalize="none" autocorrect="off"></div>
     <div class="zeile"><span class="lbl">Daten-Repo</span><input id="c-repo" value="${esc(c.repo)}" autocapitalize="none" autocorrect="off"></div>
-    <div class="zeile"><span class="lbl">Token</span><input id="c-token" type="password" value="${esc(c.token)}" placeholder="github_pat_…" autocapitalize="none" autocorrect="off"></div>
+    <div class="zeile"><span class="lbl">Token</span><input id="c-token" type="text" name="np-zugriff" value="${esc(c.token)}" placeholder="github_pat_…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" style="-webkit-text-security:disc;text-security:disc"></div>
   </div>
   <div class="knopfzeile"><button class="knopf" id="c-sichern">Speichern und testen</button></div>
   <div class="meldung" id="m-verbindung"></div>
