@@ -220,10 +220,10 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   const schnitt = basis.reduce((s, d) => s + d.wert, 0) / Math.max(1, basis.length);
   if (lang.length > 1) {
     const zahl = eur0(schnitt);
-    text(zahl, R, 230.5 + dv, { size: 15, fett: true, align: 'right' });
-    text(`Ø pro ${volle.length && volle.length < lang.length ? 'abgeschlossenem ' : ''}Monat`, R - breite(zahl, 15, true) - 2.5, 230.5 + dv, { size: 8.5, c: GRAU, align: 'right' });
+    text(zahl, R, 228 + dv, { size: 11, fett: true, align: 'right' });
+    text(`Ø pro ${volle.length && volle.length < lang.length ? 'abgeschlossenem ' : ''}Monat`, R - breite(zahl, 11, true) - 2, 228 + dv, { size: 8.5, c: GRAU, align: 'right' });
   } else {
-    text('Die Kurve entsteht, sobald ein zweiter Monat dazukommt.', R, 230.5 + dv, { size: 8.5, c: GRAU, align: 'right' });
+    text('Die Kurve entsteht, sobald ein zweiter Monat dazukommt.', R, 228 + dv, { size: 8.5, c: GRAU, align: 'right' });
   }
   return doc;
 }
