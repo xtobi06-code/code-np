@@ -54,7 +54,7 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   };
   const breite = (s, size, fett = false) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); return doc.getTextWidth(String(s)); };
   const balken = (x, y, w, h, c) => { if (w <= 0) return; farbe(c, 'fill'); doc.roundedRect(x, y, Math.max(w, h), h, h / 2, h / 2, 'F'); };
-  const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 10.5, fett: true, c: TEXT, sperr: 0.3 });
+  const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 10.5, fett: true, c: TEXT, sperr: 0.1 });
   const strich = (y) => { farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(L, y, R, y); };
 
   /* ---------- Kopf ---------- */
