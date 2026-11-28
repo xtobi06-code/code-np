@@ -472,7 +472,7 @@ function renderFinanzen() {
     $('fin-held').innerHTML = `<div class="reihe"><div><div class="klein">${ueber ? 'Über Budget' : `Übrig im ${monatName(monatKey(new Date()))}`}</div>
       <div class="gross${euro(Math.abs(u.rest)).length > 10 ? ' lang' : ''}" style="${ueber ? 'color:var(--bad)' : ''}" data-n="held-${z}" data-v="${Math.abs(u.rest)}" data-f="euro">${euro(Math.abs(u.rest))}</div>
       <div class="unter">${ueber ? 'Ab jetzt bitte sparsam.' : `<b data-n="tag-${z}" data-v="${u.restTag}" data-f="euro">${euro(u.restTag)}</b> pro Tag verfügbar`}</div></div>${ring(u.budget ? u.summe / u.budget : 0, farbe, 64, `ring-${z}`)}</div>
-      <div class="stapelbalken">${stapel}</div><div class="unter" style="margin-top:8px">${euro(u.summe)} von ${euro0(u.budget)} ausgegeben${u.fix ? ` · ${euro0(u.fix)} Fixkosten` : ''}</div>`;
+      <div class="stapelbalken">${stapel}</div><div class="unter" style="margin-top:8px">${euro(u.summe)} von ${euro0(u.budget)} ausgegeben${u.fix ? ` · davon ${euro0(u.fix)} Fixkosten` : ''}</div>`;
     $('fin-hinweis').textContent = 'Ausgaben / Budget';
   } else {
     $('fin-held').innerHTML = `<div class="reihe"><div><div class="klein">Ø pro Monat</div>
