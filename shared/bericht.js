@@ -58,9 +58,10 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   const strich = (y) => { farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(L, y, R, y); };
 
   /* ---------- Kopf ---------- */
-  text('Monatsbericht', L, 23, { size: 22, fett: true });
-  text(`${monatName(monat)} ${jahr}`, R, 23, { size: 14, fett: true, align: 'right' });
-  text(`Stand ${datum(jetzt)}`, L, 29.5, { size: 9.5, c: GRAU });
+  titel('Monatsbericht', 22);
+  const kopfMonat = `${monatName(monat)} ${jahr}`.toUpperCase();
+  text(kopfMonat, R - 0.3 * kopfMonat.length, 22, { size: 10.5, fett: true, align: 'right', sperr: 0.3 }); // charSpace verschiebt rechtsbündigen Text über den Rand
+  text(`Stand ${datum(jetzt)}`, L, 28, { size: 9.5, c: GRAU });
   strich(34);
 
   /* ---------- Gewählter Monat ---------- */
@@ -109,12 +110,12 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       const d = `${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.`;
       let t = `${b.kategorie ? `${b.kategorie}${b.text ? ': ' : ''}` : ''}${b.text || ''}`;
       while (t.length > 3 && breite(`${t} (${d})`, 10) > 140) t = `${t.slice(0, -2)}…`;
-      text(`${t} (${d})`, L + 5, y, { size: 10 });
+      text(`${t} (${d})`, L + 3.6, y, { size: 10 });
       text(eur(b.betrag), R, y, { size: 10, fett: true, align: 'right' });
     });
     const mehr = gross.length - MAXG;
     let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 4.9 + 5;
-    text(mehr > 0 ? `+${mehr} weitere (>${eur0(SCHWELLE)})` : `Einzelposten über ${eur0(SCHWELLE)}`, L + 5, yEnde, { size: 8.5, c: GRAU });
+    text(`+${Math.max(0, mehr)} weitere ( > ${eur0(SCHWELLE)} )`, L + 3.6, yEnde, { size: 8.5, c: GRAU });
     yV = yEnde + 5;
   }
   const dv = yV - 145; // Verschiebung der folgenden Abschnitte
