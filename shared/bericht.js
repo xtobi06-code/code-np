@@ -15,7 +15,7 @@ const eur0 = (n) => `${Z0.format(Math.round(n))} €`;
 const datum = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 
 const TEXT = '#14161a'; const GRAU = '#6b7280'; const HELL = '#9aa1ad'; const SPUR = '#eceef2'; const LINIE = '#dfe2e7';
-const ROT = '#e5484d'; const GRUEN = '#1f9d55'; const ORANGE = '#e08600'; const BLAU = '#0a7aff';
+const FIXFARBE = '#475569'; const ROT = '#e5484d'; const GRUEN = '#1f9d55'; const ORANGE = '#e08600'; const BLAU = '#0a7aff';
 
 // Welche Monate sich für einen Bericht anbieten: alle mit Buchungen plus der laufende, neuester zuerst.
 export function berichtMonate(kosten, jetzt = new Date()) {
@@ -38,12 +38,19 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   const laufend = monat === monatKey(jetzt);
   // Abgeschlossene Monate werden zum Monatsende gerechnet, der laufende zum heutigen Tag
   const stand = (k) => (k === monatKey(jetzt) ? jetzt : new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0, 12));
-  const u = uebersicht(kosten, kats, einst, 'monat', stand(monat));
+  // Fixkosten werden nicht mehr vom Budget abgezogen: Das Budget bleibt, die Fixkosten zählen als eigene Kategorie zu den Ausgaben.
+  const sicht = (uu) => {
+    const budget = uu.budget + uu.fix;
+    const summe = uu.summe + uu.fix;
+    return { ...uu, budget, summe, rest: budget - summe, kats: [...uu.kats, ...(uu.fix > 0 ? [{ name: 'Fixkosten', farbe: FIXFARBE, wert: uu.fix, budget: 0 }] : [])] };
+  };
+  const u = sicht(uebersicht(kosten, kats, einst, 'monat', stand(monat)));
   const vormonate = [1, 2].map((i) => {
     const k = monatKey(new Date(jahr, mon - 1 - i, 1));
-    return { k, u: uebersicht(kosten, kats, einst, 'monat', stand(k)) };
+    return { k, u: sicht(uebersicht(kosten, kats, einst, 'monat', stand(k))) };
   });
-  const lang = verlauf(kosten, null, stand(monat));
+  const fixIm = (m) => (kosten?.buchungen || []).filter((b) => !b.storniert && b.quelle === 'dauer' && b.datum.startsWith(m)).reduce((x, b) => x + b.betrag, 0);
+  const lang = verlauf(kosten, null, stand(monat)).map((d) => ({ ...d, wert: d.wert + fixIm(d.monat) }));
 
   const farbe = (c, art = 'text') => { const [r, g, b] = rgb(c); if (art === 'text') doc.setTextColor(r, g, b); else if (art === 'fill') doc.setFillColor(r, g, b); else doc.setDrawColor(r, g, b); };
   const text = (s, x, y, { size = 10, fett = false, c = TEXT, align = 'left', sperr = 0 } = {}) => {
@@ -83,17 +90,16 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
     const y = 72 + i * zh;
     farbe(k.farbe, 'fill'); doc.circle(L + 1.6, y - 1.3, 1.5, 'F');
     text(k.name.length > 20 ? `${k.name.slice(0, 19)}…` : k.name, L + 6, y, { size: 10 });
-    const drueber = k.budget && k.wert > k.budget;
     balken(bx, y - 2.9, bw, 3, SPUR);
-    balken(bx, y - 2.9, bw * Math.min(1, k.budget ? k.wert / k.budget : k.wert / maxOhne), 3, drueber ? ROT : k.farbe);
+    balken(bx, y - 2.9, bw * Math.min(1, k.budget ? k.wert / k.budget : k.wert / maxOhne), 3, k.farbe);
     const rechts = k.budget ? ` / ${eur0(k.budget)}` : '';
     if (rechts) text(rechts, R, y, { size: 9, c: HELL, align: 'right' });
-    text(eur(k.wert), R - (rechts ? breite(rechts, 9) : 0), y, { size: 10, fett: true, c: drueber ? ROT : TEXT, align: 'right' });
+    text(eur(k.wert), R - (rechts ? breite(rechts, 9) : 0), y, { size: 10, fett: true, align: 'right' });
   });
   const yFix = 72 + zeilen.length * zh + 1.5;
   if (u.fix > 0) {
     const namen = (dauer?.posten || []).filter((p) => p.aktiv !== false && Number(p.betrag) > 0).map((p) => p.name).join(', ');
-    text(`Fixkosten${namen ? ` (${namen})` : ''}: ${eur0(u.fix)} pro Monat, vom Monatsbudget ${eur0(u.budget + u.fix)} bereits abgezogen`, L, yFix, { size: 8.5, c: GRAU });
+    text(`Fixkosten${namen ? `: ${namen}` : ''}. Sie zählen zu den Ausgaben, das Budget bleibt unverändert.`, L, yFix, { size: 8.5, c: GRAU });
   }
 
   /* ---------- Vormonate ---------- */
@@ -125,8 +131,9 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   const kurz = (k) => `${MON[Number(k.slice(5, 7)) - 1]}.`.replace('Mai.', 'Mai');
   text(kurz(vormonate[0].k), s1, 163, { size: 8.5, fett: true, c: GRAU, align: 'right' });
   text(kurz(vormonate[1].k), s2, 163, { size: 8.5, fett: true, c: GRAU, align: 'right' });
-  const th = Math.min(6.2, 40 / Math.max(1, kats.length));
-  kats.forEach((k, i) => {
+  const tabKats = [...kats, ...(vormonate.some((v) => v.u.fix > 0) ? [{ name: 'Fixkosten', farbe: FIXFARBE }] : [])];
+  const th = Math.min(6.2, 40 / Math.max(1, tabKats.length));
+  tabKats.forEach((k, i) => {
     const y = 169.5 + i * th;
     farbe(k.farbe, 'fill'); doc.circle(tx + 1.3, y - 1.1, 1.2, 'F');
     text(k.name.length > 16 ? `${k.name.slice(0, 15)}…` : k.name, tx + 5, y, { size: 9 });
@@ -135,7 +142,7 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       text(gesamt[j] ? eur0(w) : '–', j ? s2 : s1, y, { size: 9, c: w ? TEXT : HELL, align: 'right' });
     });
   });
-  const ys = 169.5 + kats.length * th + 1.5;
+  const ys = 169.5 + tabKats.length * th + 1.5;
   farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(tx, ys - 4.2, R, ys - 4.2);
   text('Gesamt', tx + 5, ys, { size: 9, fett: true });
   gesamt.forEach((g, j) => text(g ? eur0(g) : '–', j ? s2 : s1, ys, { size: 9, fett: true, c: g ? TEXT : HELL, align: 'right' }));
