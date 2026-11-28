@@ -55,17 +55,6 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   const breite = (s, size, fett = false) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); return doc.getTextWidth(String(s)); };
   const balken = (x, y, w, h, c) => { if (w <= 0) return; farbe(c, 'fill'); doc.roundedRect(x, y, Math.max(w, h), h, h / 2, h / 2, 'F'); };
   const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 10.5, fett: true, c: TEXT, sperr: 0.1 });
-  // Text mit Klammerinhalt: Die Klammern ragen in Helvetica unter die Grundlinie und werden deshalb einzeln leicht angehoben.
-  const mitKlammer = (vorn, innen, x, y, o) => {
-    const sz = o.size;
-    text(vorn, x, y, o);
-    const x1 = x + breite(`${vorn} `, sz);
-    text('(', x1, y - sz * 0.035, o);
-    const x2 = x1 + breite('( ', sz);
-    text(innen, x2, y, o);
-    text(')', x2 + breite(`${innen} `, sz), y - sz * 0.035, o);
-  };
-  const breiteKlammer = (vorn, innen, sz) => breite(`${vorn} ( ${innen} )`, sz);
   const strich = (y) => { farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(L, y, R, y); };
 
   /* ---------- Kopf ---------- */
@@ -116,13 +105,13 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       farbe(k?.farbe || '#8e8e93', 'fill'); doc.roundedRect(L + 0.4, y - 3, 1.1, 3.4, 0.55, 0.55, 'F');
       const d = `${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.`;
       let t = `${b.kategorie ? `${b.kategorie}${b.text ? ': ' : ''}` : ''}${b.text || ''}`;
-      while (t.length > 3 && breiteKlammer(t, d, 10) > 140) t = `${t.slice(0, -2)}…`;
-      mitKlammer(t, d, L + 3.6, y, { size: 10 });
+      while (t.length > 3 && breite(`${t} — ${d}`, 10) > 140) t = `${t.slice(0, -2)}…`;
+      text(`${t} — ${d}`, L + 3.6, y, { size: 10 });
       text(eur(b.betrag), R, y, { size: 10, fett: true, align: 'right' });
     });
     const mehr = gross.length - MAXG;
     let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 4.9 + 5;
-    mitKlammer(`+${Math.max(0, mehr)} weitere`, `> ${eur0(SCHWELLE)}`, L + 3.6, yEnde, { size: 8.5, c: GRAU });
+    text(`+${Math.max(0, mehr)} weitere — über ${eur0(SCHWELLE)}`, L + 3.6, yEnde, { size: 8.5, c: GRAU });
     yV = yEnde + 5;
   }
   const dv = yV - 145; // Verschiebung der folgenden Abschnitte
