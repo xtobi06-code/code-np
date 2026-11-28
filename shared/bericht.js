@@ -194,7 +194,25 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       farbe(offen ? '#ffffff' : BLAU, 'fill'); farbe(BLAU, 'draw'); doc.setLineWidth(0.7);
       doc.circle(px(i), py(d.wert), 1.25, 'FD');
     }
-    text(eur0(d.wert), px(i), py(d.wert) - 2.6, { size: 7.5, fett: true, align: 'center' });
+    // Wertbeschriftung: über dem Punkt, bei Kollision mit der Linie (steile Täler) darunter
+    const w = breite(eur0(d.wert), 7.5, true); const cxl = px(i);
+    const frei = (oben, unten) => {
+      let treffer = 0;
+      for (const j of [i - 1, i]) {
+        if (j < 0 || j >= lang.length - 1) continue;
+        const [x1, y1, x2, y2] = [px(j), py(lang[j].wert), px(j + 1), py(lang[j + 1].wert)];
+        for (let x = cxl - w / 2 - 0.6; x <= cxl + w / 2 + 0.6; x += 0.4) {
+          if (x < x1 || x > x2) continue;
+          const yl = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1);
+          if (yl > oben - 0.8 && yl < unten + 0.8) treffer++;
+        }
+      }
+      return treffer;
+    };
+    const py0 = py(d.wert);
+    const hitOben = lang.length > 1 ? frei(py0 - 4.5, py0 - 2.6) : 0;
+    const hitUnten = lang.length > 1 ? frei(py0 + 2.5, py0 + 4.4) : 0;
+    text(eur0(d.wert), cxl, hitOben > 0 && hitUnten < hitOben ? py0 + 4.4 : py0 - 2.6, { size: 7.5, fett: true, align: 'center' });
     text(`${MON[Number(d.monat.slice(5)) - 1]} ${d.monat.slice(2, 4)}`, px(i), cy1 + 4.5, { size: 7.5, c: GRAU, align: 'center' });
   });
   const volle = lang.filter((d) => d.monat !== monatKey(jetzt));
