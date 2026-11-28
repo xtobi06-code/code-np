@@ -103,8 +103,8 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       const y = yG + 6.5 + i * 4.9;
       const k = kats.find((x) => x.name === b.kategorie);
       farbe(k?.farbe || '#8e8e93', 'fill'); doc.roundedRect(L + 0.4, y - 3, 1.1, 3.4, 0.55, 0.55, 'F');
-      const d = `${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.`;
-      let t = `${b.kategorie ? `${b.kategorie}${b.text ? ': ' : ''}` : ''}${b.text || ''}`;
+      const d = `${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.${b.datum.slice(2, 4)}`;
+      let t = [b.kategorie, b.text].filter(Boolean).join(' — ');
       while (t.length > 3 && breite(`${t} — ${d}`, 10) > 140) t = `${t.slice(0, -2)}…`;
       text(`${t} — ${d}`, L + 3.6, y, { size: 10 });
       text(eur(b.betrag), R, y, { size: 10, fett: true, align: 'right' });
