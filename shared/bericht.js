@@ -115,7 +115,13 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
     });
     const mehr = gross.length - MAXG;
     let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 4.9 + 5;
-    text(`+${Math.max(0, mehr)} weitere ( > ${eur0(SCHWELLE)} )`, L + 3.6, yEnde, { size: 8.5, c: GRAU });
+    // Klammern ragen in Helvetica unter die Grundlinie; hier einzeln leicht angehoben, damit der Inhalt optisch mittig steht
+    const x0 = L + 3.6; const o = { size: 8.5, c: GRAU };
+    const t1 = `+${Math.max(0, mehr)} weitere `; const t2 = ` > ${eur0(SCHWELLE)} `;
+    text(t1, x0, yEnde, o);
+    text('(', x0 + breite(t1, 8.5), yEnde - 0.3, o);
+    text(t2, x0 + breite(`${t1}(`, 8.5), yEnde, o);
+    text(')', x0 + breite(`${t1}(${t2}`, 8.5), yEnde - 0.3, o);
     yV = yEnde + 5;
   }
   const dv = yV - 145; // Verschiebung der folgenden Abschnitte
