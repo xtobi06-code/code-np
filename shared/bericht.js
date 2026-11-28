@@ -54,7 +54,7 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   };
   const breite = (s, size, fett = false) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); return doc.getTextWidth(String(s)); };
   const balken = (x, y, w, h, c) => { if (w <= 0) return; farbe(c, 'fill'); doc.roundedRect(x, y, Math.max(w, h), h, h / 2, h / 2, 'F'); };
-  const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 9.5, fett: true, c: TEXT, sperr: 0.3 });
+  const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 10.5, fett: true, c: TEXT, sperr: 0.3 });
   const strich = (y) => { farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(L, y, R, y); };
 
   /* ---------- Kopf ---------- */
@@ -64,23 +64,22 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   strich(34);
 
   /* ---------- Gewählter Monat ---------- */
-  titel(`Ausgaben im ${monatName(monat)}`, 43);
   const summeText = eur(u.summe);
-  text(summeText, L, 56, { size: 26, fett: true });
-  text(`von ${eur0(u.budget)} Budget`, L + breite(summeText, 26, true) + 3, 56, { size: 11, c: GRAU });
+  text(summeText, L, 48, { size: 26, fett: true });
+  text(`von ${eur0(u.budget)} Budget`, L + breite(summeText, 26, true) + 3, 48, { size: 11, c: GRAU });
   const ueber = u.rest < 0;
-  text(ueber ? 'über Budget' : 'übrig', R, 48.5, { size: 8.5, c: GRAU, align: 'right' });
-  text(eur(Math.abs(u.rest)), R, 56, { size: 16, fett: true, c: ueber ? ROT : GRUEN, align: 'right' });
+  text(ueber ? 'über Budget' : 'übrig', R, 40.5, { size: 8.5, c: GRAU, align: 'right' });
+  text(eur(Math.abs(u.rest)), R, 48, { size: 16, fett: true, c: ueber ? ROT : GRUEN, align: 'right' });
   const st = status(u.summe, u.budget);
-  balken(L, 60.5, B, 3.2, SPUR);
-  balken(L, 60.5, B * Math.min(1, u.budget ? u.summe / u.budget : 0), 3.2, st === 'bad' ? ROT : st === 'warn' ? ORANGE : GRUEN);
+  balken(L, 52.5, B, 3.2, SPUR);
+  balken(L, 52.5, B * Math.min(1, u.budget ? u.summe / u.budget : 0), 3.2, st === 'bad' ? ROT : st === 'warn' ? ORANGE : GRUEN);
 
   const zeilen = u.kats;
-  const zh = Math.min(9, 56 / Math.max(1, zeilen.length));
+  const zh = Math.min(9, 64 / Math.max(1, zeilen.length));
   const bx = L + 46; const bw = 78;
   const maxOhne = Math.max(1, ...zeilen.filter((k) => !k.budget).map((k) => k.wert));
   zeilen.forEach((k, i) => {
-    const y = 72 + i * zh;
+    const y = 64 + i * zh;
     farbe(k.farbe, 'fill'); doc.circle(L + 1.6, y - 1.3, 1.5, 'F');
     text(k.name.length > 20 ? `${k.name.slice(0, 19)}…` : k.name, L + 6, y, { size: 10 });
     balken(bx, y - 2.9, bw, 3, SPUR);
@@ -90,7 +89,7 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
     if (rechts) text(rechts, R, y, { size: 9, c: HELL, align: 'right' });
     text(eur(k.wert), R - (rechts ? breite(rechts, 9) : 0), y, { size: 10, fett: true, c: drueber ? ROT : TEXT, align: 'right' });
   });
-  const yFix = 72 + zeilen.length * zh + 1.5;
+  const yFix = 64 + zeilen.length * zh + 1.5;
   if (u.fix > 0) {
     const namen = [...new Set((u.kats.find((k) => k.name === 'Fixkosten')?.eintraege || []).map((b) => b.text).filter(Boolean))].join(', ');
     text(`Fixkosten${namen ? `: ${namen}` : ''}`, L, yFix, { size: 8.5, c: GRAU });
@@ -99,14 +98,14 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   /* ---------- Größere Ausgaben ---------- */
   const SCHWELLE = 40; const MAXG = 4;
   const gross = (kosten?.buchungen || []).filter((b) => !b.storniert && b.quelle !== 'dauer' && b.datum.startsWith(monat) && b.betrag >= SCHWELLE).sort((a, b) => b.betrag - a.betrag);
-  let yV = Math.max(145, (u.fix > 0 ? yFix : 72 + zeilen.length * zh) + 5);
+  let yV = Math.max(145, (u.fix > 0 ? yFix : 64 + zeilen.length * zh) + 5);
   if (gross.length) {
-    const yG = (u.fix > 0 ? yFix : 72 + zeilen.length * zh) + 8;
+    const yG = (u.fix > 0 ? yFix : 64 + zeilen.length * zh) + 8;
     titel('Größere Ausgaben', yG);
     gross.slice(0, MAXG).forEach((b, i) => {
-      const y = yG + 6.5 + i * 5.4;
+      const y = yG + 6.5 + i * 4.9;
       const k = kats.find((x) => x.name === b.kategorie);
-      farbe(k?.farbe || '#8e8e93', 'fill'); doc.roundedRect(L + 0.4, y - 3.6, 1.1, 4.4, 0.55, 0.55, 'F');
+      farbe(k?.farbe || '#8e8e93', 'fill'); doc.roundedRect(L + 0.4, y - 3, 1.1, 3.4, 0.55, 0.55, 'F');
       const d = `${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.`;
       let t = `${b.kategorie ? `${b.kategorie}${b.text ? ': ' : ''}` : ''}${b.text || ''}`;
       while (t.length > 3 && breite(`${t} (${d})`, 10) > 140) t = `${t.slice(0, -2)}…`;
@@ -114,8 +113,8 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
       text(eur(b.betrag), R, y, { size: 10, fett: true, align: 'right' });
     });
     const mehr = gross.length - MAXG;
-    let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 5.4 + 5.2;
-    text(`${mehr > 0 ? `+ ${mehr} weitere · ` : ''}Einzelposten über ${eur0(SCHWELLE)}`, L + 5, yEnde, { size: 8.5, c: GRAU });
+    let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 4.9 + 5;
+    text(mehr > 0 ? `+${mehr} weitere (>${eur0(SCHWELLE)})` : `Einzelposten über ${eur0(SCHWELLE)}`, L + 5, yEnde, { size: 8.5, c: GRAU });
     yV = yEnde + 5;
   }
   const dv = yV - 145; // Verschiebung der folgenden Abschnitte
