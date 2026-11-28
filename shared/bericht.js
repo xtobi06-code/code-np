@@ -54,7 +54,7 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   };
   const breite = (s, size, fett = false) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); return doc.getTextWidth(String(s)); };
   const balken = (x, y, w, h, c) => { if (w <= 0) return; farbe(c, 'fill'); doc.roundedRect(x, y, Math.max(w, h), h, h / 2, h / 2, 'F'); };
-  const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 8, fett: true, c: GRAU, sperr: 0.35 });
+  const titel = (s, y) => text(s.toUpperCase(), L, y, { size: 9.5, fett: true, c: TEXT, sperr: 0.3 });
   const strich = (y) => { farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(L, y, R, y); };
 
   /* ---------- Kopf ---------- */
@@ -85,9 +85,10 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
     text(k.name.length > 20 ? `${k.name.slice(0, 19)}…` : k.name, L + 6, y, { size: 10 });
     balken(bx, y - 2.9, bw, 3, SPUR);
     balken(bx, y - 2.9, bw * Math.min(1, k.budget ? k.wert / k.budget : k.wert / maxOhne), 3, k.farbe);
+    const drueber = k.budget && k.wert > k.budget;
     const rechts = k.budget ? ` / ${eur0(k.budget)}` : '';
     if (rechts) text(rechts, R, y, { size: 9, c: HELL, align: 'right' });
-    text(eur(k.wert), R - (rechts ? breite(rechts, 9) : 0), y, { size: 10, fett: true, align: 'right' });
+    text(eur(k.wert), R - (rechts ? breite(rechts, 9) : 0), y, { size: 10, fett: true, c: drueber ? ROT : TEXT, align: 'right' });
   });
   const yFix = 72 + zeilen.length * zh + 1.5;
   if (u.fix > 0) {
@@ -102,20 +103,19 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   if (gross.length) {
     const yG = (u.fix > 0 ? yFix : 72 + zeilen.length * zh) + 8;
     titel('Größere Ausgaben', yG);
-    text(`ab ${eur0(SCHWELLE)}`, R, yG, { size: 8.5, c: HELL, align: 'right' });
     gross.slice(0, MAXG).forEach((b, i) => {
       const y = yG + 6.5 + i * 5.4;
       const k = kats.find((x) => x.name === b.kategorie);
-      farbe(k?.farbe || '#8e8e93', 'fill'); doc.circle(L + 1.6, y - 1.3, 1.5, 'F');
-      let t = b.text || b.kategorie || 'Ausgabe';
-      while (t.length > 3 && breite(t, 10) > 74) t = `${t.slice(0, -2)}…`;
-      text(t, L + 6, y, { size: 10 });
-      text(`${b.kategorie || ''} · ${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.`, bx + 40, y, { size: 8.5, c: GRAU });
+      farbe(k?.farbe || '#8e8e93', 'fill'); doc.roundedRect(L + 0.4, y - 3.6, 1.1, 4.4, 0.55, 0.55, 'F');
+      const d = `${pad(Number(b.datum.slice(8, 10)))}.${b.datum.slice(5, 7)}.`;
+      let t = `${b.kategorie ? `${b.kategorie}${b.text ? ': ' : ''}` : ''}${b.text || ''}`;
+      while (t.length > 3 && breite(`${t} (${d})`, 10) > 140) t = `${t.slice(0, -2)}…`;
+      text(`${t} (${d})`, L + 5, y, { size: 10 });
       text(eur(b.betrag), R, y, { size: 10, fett: true, align: 'right' });
     });
     const mehr = gross.length - MAXG;
-    let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 5.4;
-    if (mehr > 0) { yEnde += 5.2; text(`+ ${mehr} weitere ab ${eur0(SCHWELLE)}`, L + 6, yEnde, { size: 8.5, c: GRAU }); }
+    let yEnde = yG + 6.5 + (Math.min(gross.length, MAXG) - 1) * 5.4 + 5.2;
+    text(`${mehr > 0 ? `+ ${mehr} weitere · ` : ''}Einzelposten über ${eur0(SCHWELLE)}`, L + 5, yEnde, { size: 8.5, c: GRAU });
     yV = yEnde + 5;
   }
   const dv = yV - 145; // Verschiebung der folgenden Abschnitte
