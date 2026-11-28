@@ -101,18 +101,14 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
     if (rechts) text(rechts, R, y, { size: 9, c: HELL, align: 'right' });
     text(eur(k.wert), R - (rechts ? breite(rechts, 9) : 0), y, { size: 10, fett: true, c: drueber ? ROT : TEXT, align: 'right' });
   });
-  const yFix = 64 + zeilen.length * zh + 1.5;
-  if (u.fix > 0) {
-    const namen = [...new Set((u.kats.find((k) => k.name === 'Fixkosten')?.eintraege || []).map((b) => b.text).filter(Boolean))].join(', ');
-    text(`Fixkosten${namen ? `: ${namen}` : ''}`, L, yFix, { size: 8.5, c: GRAU });
-  }
+  const yRows = 64 + zeilen.length * zh;
 
   /* ---------- Größere Ausgaben ---------- */
   const SCHWELLE = 40; const MAXG = 4;
   const gross = (kosten?.buchungen || []).filter((b) => !b.storniert && b.quelle !== 'dauer' && b.datum.startsWith(monat) && b.betrag >= SCHWELLE).sort((a, b) => b.betrag - a.betrag);
-  let yV = Math.max(145, (u.fix > 0 ? yFix : 64 + zeilen.length * zh) + 5);
+  let yV = Math.max(140, yRows + 6);
   if (gross.length) {
-    const yG = (u.fix > 0 ? yFix : 64 + zeilen.length * zh) + 8;
+    const yG = yRows + 4.5;
     titel('Größere Ausgaben', yG);
     gross.slice(0, MAXG).forEach((b, i) => {
       const y = yG + 6.5 + i * 4.9;
