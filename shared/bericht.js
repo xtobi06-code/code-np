@@ -58,10 +58,10 @@ export function zeichneBericht(JsPDF, { kosten, kats, einst, dauer }, monat, jet
   const strich = (y) => { farbe(LINIE, 'draw'); doc.setLineWidth(0.25); doc.line(L, y, R, y); };
 
   /* ---------- Kopf ---------- */
-  titel('Monatsbericht', 22);
+  text('MONATSBERICHT', L, 23, { size: 22, fett: true, sperr: 0.55 });
   const kopfMonat = `${monatName(monat)} ${jahr}`.toUpperCase();
-  text(kopfMonat, R - 0.3 * kopfMonat.length, 22, { size: 10.5, fett: true, align: 'right', sperr: 0.3 }); // charSpace verschiebt rechtsbündigen Text über den Rand
-  text(`Stand ${datum(jetzt)}`, L, 28, { size: 9.5, c: GRAU });
+  text(kopfMonat, R - 0.4 * kopfMonat.length, 23, { size: 14, fett: true, align: 'right', sperr: 0.4 }); // charSpace verschiebt rechtsbündigen Text über den Rand
+  text(`Stand ${datum(jetzt)}`, L, 29.5, { size: 9.5, c: GRAU });
   strich(34);
 
   /* ---------- Gewählter Monat ---------- */
