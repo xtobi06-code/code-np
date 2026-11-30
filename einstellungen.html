@@ -94,6 +94,13 @@
   .foto button { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; padding: 0; }
   .tint { position: fixed; inset: 0 0 auto 0; height: 300px; z-index: -1; pointer-events: none; background: radial-gradient(120% 100% at 15% 0%, rgba(142,142,147,.18), transparent 70%); }
   pre { background: var(--karte2); border-radius: 8px; padding: 10px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+  #w-code { margin: -14px 16px 24px; -webkit-user-select: all; user-select: all; }
+  .param { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; align-items: center; }
+  .param .lbl { white-space: normal; }
+  .param .lbl b { font-weight: 600; }
+  .param .lbl small { display: block; color: var(--t2); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+  .param + .param::before { content: ""; position: absolute; top: 0; right: 0; left: 18px; border-top: .5px solid var(--linie); }
+  .param + details { border-top: .5px solid var(--linie); }
 </style>
 </head>
 <body>

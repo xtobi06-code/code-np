@@ -233,8 +233,77 @@ function anleitungHtml() {
   Läuft das Token ab, muss es auch hier ersetzt werden.</div></details></div>`;
 }
 
+/* Widgets (Scriptable) */
+const SKRIPT_NAME = 'Alltag';
+let LOADER = null;
+fetch('scriptable/loader.js', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null)).then((t) => { LOADER = t; }).catch(() => {});
+const WIDGET_PARAMETER = [
+  ['aufgaben', 'Heute, diese Woche, abends Morgen. Nachholen steht unten, am Wochenende weiter oben. Auch „aufgaben studium“ oder „aufgaben leben“.'],
+  ['budget', 'Was vom Monatsbudget übrig ist, pro Tag und je Kategorie.'],
+  ['einkauf', 'Offene Artikel der Einkaufsliste.'],
+  ['woche', 'Studienwoche: wie viel je Modul erledigt ist.'],
+  ['abfahrt', 'Nächste U-Bahnen am Campus oder zu Hause, je nach Standort. Auch „abfahrt campus“, „abfahrt zuhause“, „abfahrt bus“ oder eine Haltestelle wie „abfahrt Marienplatz“.'],
+  ['übersicht', 'Aufgaben, Budget und Einkauf zusammen. Gilt auch, wenn kein Parameter eingetragen ist.'],
+];
+function widgetsHtml() {
+  return `<div class="gruppe-titel">Widgets (Scriptable)</div>
+  <div class="gruppe">
+    <a class="zeile" href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="lbl">1. Scriptable laden</span><span class="neben">App Store</span></a>
+    <div class="zeile"><span class="lbl">2. Skript kopieren</span><button class="textknopf" style="padding:0" id="w-kopieren">Kopieren</button></div>
+    <div class="zeile"><span class="lbl">3. Verbinden</span><button class="textknopf" style="padding:0" id="w-verbinden">Mit Scriptable verbinden</button></div>
+  </div>
+  <div class="meldung" id="m-widgets"></div>
+  <pre id="w-code" hidden></pre>
+  <p class="fuss">Nach dem Kopieren in Scriptable oben rechts auf + tippen, einfügen und das Skript oben „${SKRIPT_NAME}“ nennen. „Verbinden“ öffnet Scriptable und legt das Token dort im Schlüsselbund ab. Änderungen am Widget-Code holt sich das Skript danach von selbst.</p>
+  <div class="gruppe-titel">Widget-Parameter (antippen zum Kopieren)</div>
+  <div class="gruppe">${WIDGET_PARAMETER.map(([p, t]) => `<button class="zeile param" data-param="${esc(p)}"><span class="lbl"><b>${esc(p)}</b><small>${esc(t)}</small></span><span class="neben">Kopieren</span></button>`).join('')}
+    <details><summary class="zeile"><span class="lbl">Widget hinzufügen</span>${icon('runter', 18)}</summary>
+    <div class="anleitung"><ol>
+      <li>Homescreen gedrückt halten, oben links <b>Bearbeiten</b> → <b>Widget hinzufügen</b>.</li>
+      <li><b>Scriptable</b> suchen, Größe wählen und hinzufügen.</li>
+      <li>Das neue Widget antippen: bei <b>Script</b> „${SKRIPT_NAME}“ wählen, bei <b>Parameter</b> zum Beispiel <code>budget</code> eintragen.</li>
+      <li>Sperrbildschirm: gedrückt halten → <b>Anpassen</b> → Sperrbildschirm → Widgets → Scriptable, dann genauso.</li>
+    </ol>Antippen eines Widgets öffnet Scriptable mit allem, was im Widget keinen Platz hatte. Für die Abfahrten braucht Scriptable den Standort (Einstellungen → Scriptable → Standort: „Beim Verwenden der App oder Widgets“).</div></details>
+  </div>`;
+}
+document.addEventListener('click', async (e) => {
+  const m = $('m-widgets');
+  if (e.target.closest('#w-kopieren')) {
+    if (!LOADER) { m.className = 'meldung bad'; m.textContent = 'Skript noch nicht geladen. Gleich noch einmal tippen.'; return; }
+    try {
+      await navigator.clipboard.writeText(LOADER);
+      m.className = 'meldung ok';
+      m.textContent = 'Kopiert. Jetzt in Scriptable einfügen.';
+    } catch {
+      // Ohne Zwischenablage: Code anzeigen, dann von Hand markieren und kopieren.
+      $('w-code').textContent = LOADER;
+      $('w-code').hidden = false;
+      m.className = 'meldung';
+      m.textContent = 'Kopieren ging nicht. Den Code unten markieren und kopieren.';
+    }
+    return;
+  }
+  if (e.target.closest('#w-verbinden')) {
+    const c = config();
+    if (!c.token) { m.className = 'meldung bad'; m.textContent = 'Zuerst oben unter Verbindung das Token eintragen.'; return; }
+    m.className = 'meldung';
+    m.textContent = 'Öffne Scriptable …';
+    location.href = `scriptable:///run/${encodeURIComponent(SKRIPT_NAME)}?token=${encodeURIComponent(c.token)}&repo=${encodeURIComponent(`${c.owner}/${c.repo}`)}`;
+    return;
+  }
+  const b = e.target.closest('.param');
+  if (b) {
+    try {
+      await navigator.clipboard.writeText(b.dataset.param);
+      const n = b.querySelector('.neben');
+      n.textContent = 'Kopiert';
+      setTimeout(() => { n.textContent = 'Kopieren'; }, 1500);
+    } catch { /* ohne Zwischenablage: Parameter steht ja da */ }
+  }
+});
+
 const APP_DATEIEN = ['./', 'index.html', 'einstellungen.html', 'phone.js', 'phone.css', 'einstellungen.js', 'panel/', 'panel/index.html', 'panel/panel.js', 'panel/panel.css',
-  'shared/app.js', 'shared/bewegung.js', 'shared/bericht.js', 'shared/vendor/jspdf.umd.min.js', 'shared/core.js', 'shared/finance.js', 'shared/github.js', 'shared/icons.js', 'shared/scene.css', 'shared/scene.js', 'shared/style.css', 'shared/tasks.js', 'shared/util.js', 'shared/weather.js'];
+  'shared/app.js', 'shared/bewegung.js', 'shared/bericht.js', 'shared/vendor/jspdf.umd.min.js', 'shared/core.js', 'shared/finance.js', 'shared/github.js', 'shared/icons.js', 'shared/scene.css', 'shared/scene.js', 'shared/style.css', 'shared/tasks.js', 'shared/util.js', 'shared/weather.js', 'scriptable/loader.js'];
 function appHtml() {
   return `<div class="gruppe-titel">App</div>
   <div class="gruppe"><div class="zeile"><button class="textknopf" style="padding:0" id="app-neu">App neu laden (neueste Version holen)</button></div></div>
@@ -249,7 +318,7 @@ document.addEventListener('click', async (e) => {
 });
 
 function zeichne() {
-  $('inhalt').innerHTML = verbindungHtml() + (S ? finanzenHtml() + lichtHtml() + panelHtml() + regelnHtml() + moduleHtml() + semesterHtml() + kleidungHtml() + anleitungHtml() + appHtml() : '');
+  $('inhalt').innerHTML = verbindungHtml() + (S ? finanzenHtml() + lichtHtml() + panelHtml() + regelnHtml() + moduleHtml() + semesterHtml() + kleidungHtml() + anleitungHtml() + widgetsHtml() + appHtml() : '');
   if (S && S.panel.hintergrund === 'fotos') fotosZeigen();
 }
 
