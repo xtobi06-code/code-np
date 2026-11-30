@@ -273,13 +273,14 @@ function aufgabenModell(M, D, jetzt, liste) {
   };
   // Eigene Fristen zuerst, danach die Vorlesungen nach Uhrzeit.
   const nachZeit = (x, y) => (!!y.faellig - !!x.faellig) || (zeit(x) || '99').localeCompare(zeit(y) || '99') || (x.modul || '~').localeCompare(y.modul || '~') || x.titel.localeCompare(y.titel);
-  // Nachholen: was in den letzten sieben Tagen liegen blieb, der Reihe nach (Montag vor Mittwoch).
-  // Was schon länger überfällig ist, steht dahinter.
+  // Nachholen: was diese Woche liegen blieb, der Reihe nach (Montag vor Mittwoch).
+  // Alles von früher steht dahinter, das Neueste davon zuerst, damit Uraltes ganz unten landet.
   const sonntag = (kw) => { const [y, n] = kw.split('-W').map(Number); return U.isoDate(U.addDays(U.montag(new Date(y, 0, 4)), (n - 1) * 7 + 6)); };
   const tagVon = (a) => a.faellig || (T.kwVon(a) ? sonntag(T.kwVon(a)) : a.datum) || a.ab || (a.erstellt || '').slice(0, 10);
-  const grenze = U.isoDate(U.addDays(jetzt, -7));
+  const grenze = U.isoDate(U.montag(jetzt));
+  const dieseWoche = (a) => tagVon(a) >= grenze;
   const nachholen = offen.filter((a) => T.ueberfaellig(a, jetzt))
-    .sort((x, y) => ((tagVon(y) >= grenze) - (tagVon(x) >= grenze)) || tagVon(x).localeCompare(tagVon(y)) || (x.modul || '~').localeCompare(y.modul || '~'));
+    .sort((x, y) => (dieseWoche(y) - dieseWoche(x)) || (dieseWoche(x) ? tagVon(x).localeCompare(tagVon(y)) : tagVon(y).localeCompare(tagVon(x))) || (x.modul || '~').localeCompare(y.modul || '~'));
   const heute = offen.filter((a) => !nachholen.includes(a) && amTag(a, jetzt)).sort(nachZeit);
   const morgen = [...offen, ...kommend.filter(passt)].filter((a) => !heute.includes(a) && !nachholen.includes(a) && amTag(a, mD)).sort(nachZeit);
   const kw = U.kwKey(jetzt);
@@ -536,10 +537,15 @@ function katZelle(st, M, k, g = 12) {
   text(r, k.name, g, 'r', W2);
   r.addSpacer();
   // Betrag ohne €-Zeichen, rot wenn über dem Kategoriebudget. Dahinter grau das Budget.
+  // Feste Breite: Bei langen Namen wird der Name gekürzt, nie der Betrag.
   const drueber = k.budget > 0 && k.summe > k.budget;
+  const a = String(Math.round(k.summe));
+  const bu = k.budget > 0 ? `/${Math.round(k.budget)}` : '';
   const b = reihe(r, 0);
-  text(b, Math.round(k.summe), g, 's', drueber ? col(HEX.rot) : W);
-  if (k.budget > 0) text(b, `/${Math.round(k.budget)}`, g - 0.5, 'r', W3);
+  b.size = new Size(Math.ceil((a.length + bu.length) * g * 0.64) + 2, 0);
+  b.addSpacer();
+  text(b, a, g, 's', drueber ? col(HEX.rot) : W);
+  if (bu) text(b, bu, g - 0.5, 'r', W3);
   return r;
 }
 function katGitter(st, M, kats, zeilen, g = 12) {
@@ -607,7 +613,8 @@ function wBudget(w, fam, ctx) {
   }
   const g = fam === 'medium' ? 12 : 13;
   kopf(13);
-  w.addSpacer(fam === 'medium' ? 4 : 8);
+  if (fam === 'medium') w.addSpacer();
+  else w.addSpacer(8);
   const z = reihe(w, 6);
   text(z, b.rest >= 0 ? eur(M, b.rest) : eur(M, -b.rest), fam === 'medium' ? 24 : 30, 'b', b.rest < 0 ? col(HEX.rot) : W);
   text(z, b.rest >= 0 ? 'übrig' : 'über Budget', 13, 'm', W2);
@@ -616,12 +623,12 @@ function wBudget(w, fam, ctx) {
   w.addSpacer(fam === 'medium' ? 6 : 10);
   const mitMarke = b.summe <= b.budget;
   bild(w, balkenBild(bw, 7, b.teile, b.skala, mitMarke ? (b.tagAnteil * b.budget) / b.skala : null), bw, mitMarke ? 12 : 7);
-  w.addSpacer(fam === 'medium' ? 7 : 12);
   if (fam === 'medium') {
-    katGitter(w, M, wichtigeKats(b).slice(0, 4), 2, g);
     w.addSpacer();
+    katGitter(w, M, wichtigeKats(b).slice(0, 4), 2, g);
     return;
   }
+  w.addSpacer(12);
   katGitter(w, M, b.kats, Math.ceil(b.kats.length / 2), g);
   w.addSpacer(12);
   etikett(w, 'Letzte Ausgaben');
@@ -796,7 +803,8 @@ function wWoche(w, fam, ctx) {
     bild(w, segmentBild(bw, 7, m.module), bw, 7);
     return;
   }
-  w.addSpacer(fam === 'medium' ? 8 : 10);
+  if (fam === 'medium') w.addSpacer();
+  else w.addSpacer(10);
   if (fam === 'medium') {
     const halb = (bw - 18) / 2;
     const zeilen = Math.ceil(m.module.length / 2);
@@ -818,7 +826,7 @@ function wWoche(w, fam, ctx) {
   etikett(w, 'Offen diese Woche', String(m.offen.length));
   w.addSpacer(4);
   const tagKurz = (a) => (a.kw ? 'bis So' : M.U.WT[M.U.parseDate(a.datum).getDay()]);
-  for (const a of m.offen.slice(0, 15 - m.module.length - 3)) { zeileAufgabe(w, a, tagKurz(a), M, 13); w.addSpacer(3); }
+  for (const a of m.offen.slice(0, 15 - m.module.length - 2)) { zeileAufgabe(w, a, tagKurz(a), M, 13); w.addSpacer(3); }
   if (!m.offen.length) zeileText(w, 'Alles erledigt, was bisher dran war.', 12.5, 'r', W3);
   w.addSpacer();
 }
