@@ -253,7 +253,7 @@ function widgetsHtml() {
     <div class="zeile"><span class="lbl">3. Verbinden</span><button class="textknopf" style="padding:0" id="w-verbinden">Mit Scriptable verbinden</button></div>
   </div>
   <div class="meldung" id="m-widgets"></div>
-  <pre id="w-code" hidden></pre>
+  <textarea id="w-code" readonly hidden spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
   <p class="fuss">Nach dem Kopieren in Scriptable oben rechts auf + tippen, einfügen und das Skript oben „${SKRIPT_NAME}“ nennen. „Verbinden“ öffnet Scriptable und legt das Token dort im Schlüsselbund ab. Änderungen am Widget-Code holt sich das Skript danach von selbst.</p>
   <div class="gruppe-titel">Widget-Parameter (antippen zum Kopieren)</div>
   <div class="gruppe">${WIDGET_PARAMETER.map(([p, t]) => `<button class="zeile param" data-param="${esc(p)}"><span class="lbl"><b>${esc(p)}</b><small>${esc(t)}</small></span><span class="neben">Kopieren</span></button>`).join('')}
@@ -270,17 +270,20 @@ document.addEventListener('click', async (e) => {
   const m = $('m-widgets');
   if (e.target.closest('#w-kopieren')) {
     if (!LOADER) { m.className = 'meldung bad'; m.textContent = 'Skript noch nicht geladen. Gleich noch einmal tippen.'; return; }
-    try {
-      await navigator.clipboard.writeText(LOADER);
-      m.className = 'meldung ok';
-      m.textContent = 'Kopiert. Jetzt in Scriptable einfügen.';
-    } catch {
-      // Ohne Zwischenablage: Code anzeigen, dann von Hand markieren und kopieren.
-      $('w-code').textContent = LOADER;
-      $('w-code').hidden = false;
-      m.className = 'meldung';
-      m.textContent = 'Kopieren ging nicht. Den Code unten markieren und kopieren.';
-    }
+    // Code immer sichtbar machen, damit sich notfalls alles von Hand markieren lässt.
+    const feld = $('w-code');
+    feld.value = LOADER;
+    feld.hidden = false;
+    feld.focus();
+    feld.select();
+    feld.setSelectionRange(0, LOADER.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    if (!ok) { try { await navigator.clipboard.writeText(LOADER); ok = true; } catch { ok = false; } }
+    m.className = ok ? 'meldung ok' : 'meldung';
+    m.textContent = ok
+      ? `Kopiert (${LOADER.split('\n').length} Zeilen). Jetzt in Scriptable einfügen.`
+      : 'Kopieren ging nicht. Den Code unten markieren (alles auswählen) und kopieren.';
     return;
   }
   if (e.target.closest('#w-verbinden')) {
