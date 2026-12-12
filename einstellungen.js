@@ -305,7 +305,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-const APP_DATEIEN = ['./', 'index.html', 'einstellungen.html', 'phone.js', 'phone.css', 'einstellungen.js', 'panel/', 'panel/index.html', 'panel/panel.js', 'panel/panel.css',
+const APP_DATEIEN = ['./', 'index.html', 'einstellungen.html', 'phone.js', 'phone.css', 'woche.js', 'einstellungen.js', 'panel/', 'panel/index.html', 'panel/panel.js', 'panel/panel.css',
   'shared/app.js', 'shared/bewegung.js', 'shared/bericht.js', 'shared/vendor/jspdf.umd.min.js', 'shared/core.js', 'shared/finance.js', 'shared/github.js', 'shared/icons.js', 'shared/scene.css', 'shared/scene.js', 'shared/style.css', 'shared/tasks.js', 'shared/util.js', 'shared/weather.js', 'scriptable/loader.js'];
 function appHtml() {
   return `<div class="gruppe-titel">App</div>

@@ -46,6 +46,11 @@
     <div id="erledigt-liste"></div>
   </section>
 
+  <section id="tab-woche" hidden>
+    <div class="segment" id="woche-seg" style="--n:2"><button data-v="heute">Heute</button><button data-v="woche">Woche</button></div>
+    <div id="woche-inhalt"></div>
+  </section>
+
   <section id="tab-einkauf" hidden>
     <div class="gruppe eingabe-gruppe">
       <div class="zeile eingabe"><span class="kreis plus" id="plus-einkauf"></span><input class="feld" id="einkauf-input" placeholder="Artikel hinzufügen" enterkeyhint="done" autocomplete="off"></div>
@@ -76,6 +81,7 @@
 <nav class="tabbar glas" id="tabbar">
   <span class="tab-pille"></span>
   <button data-tab="todos" id="tb-todos"></button>
+  <button data-tab="woche" id="tb-woche"></button>
   <button data-tab="einkauf" id="tb-einkauf"></button>
   <button data-tab="finanzen" id="tb-finanzen"></button>
 </nav>
@@ -118,6 +124,20 @@
   <div class="chips" id="bericht-monate" style="margin-bottom:18px"></div>
   <button class="hauptknopf" id="bericht-teilen" disabled>PDF wird erstellt …</button>
   <div class="fehler" id="bericht-fehler"></div>
+</div>
+
+<!-- Wochenplan: Block -->
+<div class="blatt glas" id="blatt-wblock">
+  <div class="griff"></div>
+  <div class="kopfzeile"><button class="rund-k" data-zu aria-label="Schließen" id="wb-zu"></button><b id="wb-titel">Termin</b><button class="rund-k fertig" id="wb-sichern" aria-label="Sichern"></button></div>
+  <div id="wb-inhalt"></div>
+</div>
+
+<!-- Wochenplan: Checkliste -->
+<div class="blatt glas" id="blatt-wliste">
+  <div class="griff"></div>
+  <div class="kopfzeile"><button class="rund-k" data-zu aria-label="Schließen" id="wl-zu"></button><b id="wl-titel">Checkliste</b><button class="textknopf w-bearb" id="wl-bearbeiten">Bearbeiten</button></div>
+  <div id="wl-inhalt"></div>
 </div>
 
 <script type="module" src="phone.js"></script>

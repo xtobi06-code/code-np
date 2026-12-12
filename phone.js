@@ -7,14 +7,15 @@ import { erstelleSzene } from './shared/scene.js';
 import { panelEinst, szenenDatum } from './shared/core.js';
 import { icon, wetterSymbol } from './shared/icons.js';
 import { haptik, rausfahren, merkeNeu, zeigeNeue, weich, wischLoeschen } from './shared/bewegung.js';
+import * as Woche from './woche.js';
 import { headerText, esc, euro, euro0, uid, isoZeit, isoDate, fmtDM, fmtWtDM, parseBetrag, MON, addDays, dunkler, montag, kwKey, kwLabel, isoWeek } from './shared/util.js';
 
 const $ = (id) => document.getElementById(id);
-const DATEIEN = ['einstellungen.json', 'regeln.json', 'aufgaben.json', 'einkauf.json', 'kosten.json', 'kategorien.json', 'dauerkosten.json'];
-const TABS = ['todos', 'einkauf', 'finanzen'];
-const TITEL = { finanzen: 'Finanzen', einkauf: 'Einkauf', todos: 'To-dos' };
-const TAB_FARBE = { todos: '#0a84ff', einkauf: '#ff9f0a', finanzen: '#30d158' };
-const TINT = { todos: 'rgba(0, 122, 255, .17)', einkauf: 'rgba(255, 149, 0, .17)', finanzen: 'rgba(52, 199, 89, .17)' };
+const DATEIEN = ['einstellungen.json', 'regeln.json', 'aufgaben.json', 'einkauf.json', 'kosten.json', 'kategorien.json', 'dauerkosten.json', 'woche.json'];
+const TABS = ['todos', 'woche', 'einkauf', 'finanzen'];
+const TITEL = { finanzen: 'Finanzen', einkauf: 'Einkauf', todos: 'To-dos', woche: 'Woche' };
+const TAB_FARBE = { woche: '#bf5af2', todos: '#0a84ff', einkauf: '#ff9f0a', finanzen: '#30d158' };
+const TINT = { woche: 'rgba(175, 82, 222, .17)', todos: 'rgba(0, 122, 255, .17)', einkauf: 'rgba(255, 149, 0, .17)', finanzen: 'rgba(52, 199, 89, .17)' };
 
 const LS = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -39,6 +40,7 @@ beiOffline((n) => toast(`Offline gespeichert · ${n} ${n === 1 ? 'Änderung wird
 $('zahnrad').innerHTML = icon('regler', 19, 2);
 $('neu').innerHTML = icon('plus', 21, 2.4);
 $('tb-todos').innerHTML = `${icon('liste', 24, 1.9)}To-dos`;
+$('tb-woche').innerHTML = `${icon('kalender', 24, 1.9)}Woche`;
 $('tb-einkauf').innerHTML = `${icon('wagen', 24, 1.9)}Einkauf`;
 $('tb-finanzen').innerHTML = `${icon('geldbeutel', 24, 1.9)}Finanzen`;
 $('plus-todo').innerHTML = icon('plus', 13, 2.6);
@@ -66,7 +68,7 @@ function zeigeTab() {
   $('titel').textContent = TITEL[S.tab];
   document.documentElement.style.setProperty('--tint-farbe', TINT[S.tab]);
   document.documentElement.style.setProperty('--tab-farbe', TAB_FARBE[S.tab]);
-  $('neu').setAttribute('aria-label', S.tab === 'finanzen' ? 'Ausgabe hinzufügen' : S.tab === 'einkauf' ? 'Artikel hinzufügen' : 'Aufgabe hinzufügen');
+  $('neu').setAttribute('aria-label', S.tab === 'finanzen' ? 'Ausgabe hinzufügen' : S.tab === 'woche' ? 'Checkliste anlegen' : S.tab === 'einkauf' ? 'Artikel hinzufügen' : 'Aufgabe hinzufügen');
   segmenteSetzen();
   $('fin-uebersicht').hidden = S.finAnsicht !== 'uebersicht';
   $('fin-verlauf').hidden = S.finAnsicht !== 'verlauf';
@@ -92,6 +94,7 @@ document.querySelectorAll('.segment[data-seg]').forEach((seg) => seg.addEventLis
 }));
 $('neu').onclick = () => {
   if (S.tab === 'finanzen') kostenBlatt();
+  else if (S.tab === 'woche') Woche.neueListe();
   else (S.tab === 'einkauf' ? $('einkauf-input') : $('todo-input')).focus();
 };
 
@@ -100,6 +103,7 @@ function render() {
   if (S.tab === 'finanzen') (S.finAnsicht === 'verlauf' ? renderVerlauf : renderFinanzen)();
   if (S.tab === 'einkauf') renderEinkauf();
   if (S.tab === 'todos') renderTodos();
+  if (S.tab === 'woche') Woche.render();
 }
 function badges() {
   const auf = F['aufgaben.json']?.aufgaben || [];
@@ -616,6 +620,7 @@ function schliesse() {
   document.activeElement?.blur();
 }
 $('schleier').onclick = schliesse;
+Woche.init({ oeffne, schliesse });
 document.querySelectorAll('[data-zu]').forEach((b) => { b.onclick = schliesse; });
 
 // Blatt nach unten wegwischen: folgt dem Finger, ein kurzer Wisch reicht, nach oben gibt es nur zäh nach.

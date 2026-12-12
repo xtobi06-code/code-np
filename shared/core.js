@@ -13,6 +13,7 @@ export const STANDARD = {
   'kategorien.json': { kategorien: [] },
   'dauerkosten.json': { posten: [] },
   'termine.json': { termine: [] },
+  'woche.json': { bloecke: [], bedarf: [], listen: [], laeufe: [], wochen: [] },
 };
 
 export const F = {};
