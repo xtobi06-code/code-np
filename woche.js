@@ -1,10 +1,10 @@
 // Tab „Woche“: Wochenplan aus woche.json, Heute-Zeitleiste und Checklisten mit Uhrzeit-Protokoll.
 import { F, aendereOp } from './shared/core.js';
-import { modulFarbe, module } from './shared/tasks.js';
+import { modulFarbe, module, offene, ueberfaellig, kwVon, badgeHtml, metaText } from './shared/tasks.js';
 import { icon } from './shared/icons.js';
 import { toast } from './shared/app.js';
 import { haptik } from './shared/bewegung.js';
-import { esc, uid, isoZeit, pad, WT, WT_LANG, kwKey, addDays, montag } from './shared/util.js';
+import { esc, uid, isoZeit, isoDate, pad, WT, WT_LANG, kwKey, addDays, montag } from './shared/util.js';
 
 const $ = (id) => document.getElementById(id);
 const D = () => F['woche.json'] || {};
@@ -20,9 +20,12 @@ const ART = {
   puffer: { farbe: '#64d2ff', ic: 'uhr' },
   heim: { farbe: '#bf5af2', ic: 'haus' },
 };
-const farbe = (b) => (b.art === 'uni' ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
+const farbe = (b) => (b.modul ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
+const farbe2 = (b) => (b.modul2 ? modulFarbe(b.modul2) : farbe(b));
+const stil = (b) => `--c:${farbe(b)};--c2:${farbe2(b)}`;
+const klasse = (b) => ` art-${b.art}${b.flex ? ' flex' : ''}`;
 const titel = (b) => (b.art === 'uni' ? `${b.modul} ${TYP[b.typ] || b.typ}` : b.titel || '');
-const kurz = (b) => (b.art === 'uni' ? b.modul : b.titel || '');
+const kurz = (b) => (b.modul ? (b.modul2 ? `${b.modul}·${b.modul2}` : b.modul) : (b.titel || '').split('-')[0]);
 const eigen = (b) => b.art !== 'uni';
 
 let ctx = null;
@@ -37,7 +40,6 @@ function bloeckeAm(tag, d = new Date()) {
     .filter((b) => b.tag === tag && (!b.nur || (b.nur === 'heim' ? heim : !heim)))
     .sort((a, b) => min(a.von) - min(b.von));
 }
-const bedarfAm = (tag) => (D().bedarf || []).filter((b) => b.tag === tag).sort((a, b) => min(a.von) - min(b.von));
 const daheim = (tag, d = new Date()) => heimDiese(d) && tag === 5;
 
 function heimUmschalten() {
@@ -118,6 +120,13 @@ function neuStarten(lid) {
   render();
 }
 
+/* ---------- Offene Uni-Aufgaben der Woche ---------- */
+function offenDieseWoche(d = new Date()) {
+  const ende = isoDate(addDays(montag(d), 6));
+  const kw = kwKey(d);
+  return offene(F['aufgaben.json']?.aufgaben || [], 'studium', d).filter((a) => ueberfaellig(a, d) || kwVon(a) === kw || (a.faellig && a.faellig <= ende) || (a.datum && a.datum <= ende));
+}
+
 /* ---------- Heute ---------- */
 function zeileHtml(b, jetztM, istHeute, tag) {
   const von = min(b.von); const bis = min(b.bis);
@@ -133,10 +142,18 @@ function zeileHtml(b, jetztM, istHeute, tag) {
     const fertig = f.lauf?.ende;
     liHtml = `<button class="w-liste${fertig ? ' fertig' : ''}" data-liste="${esc(li.id)}" style="--c:${li.farbe}">${icon(fertig ? 'check' : 'liste', 15, 2.4)}<span>${esc(li.titel)}</span><b>${fertig ? `fertig ${zeitKurz(f.lauf.ende)}` : `${f.k}/${f.n}`}</b></button>`;
   }
-  return `<div class="w-zeile${vorbei ? ' vorbei' : ''}${laeuft ? ' laeuft' : ''}" data-block="${esc(b.id)}" style="--c:${farbe(b)}">
+  if (b.art === 'essen') return `<div class="w-essen${vorbei ? ' vorbei' : ''}" data-block="${esc(b.id)}"><span>${b.von}</span>${icon('besteck', 13, 2.2)}<span>Mittagessen</span></div>`;
+  let offenHtml = '';
+  if (b.offen && !vorbei) {
+    const o = offenDieseWoche();
+    offenHtml = o.length
+      ? `<div class="w-offen">${o.slice(0, 4).map((a) => { const t = a.modul && a.titel.startsWith(`${a.modul} `) ? a.titel.slice(a.modul.length + 1) : a.titel; const m = metaText(a); return `<span>${a.modul ? badgeHtml(a.modul) : ''}${esc(t)}${m ? `<small>${esc(m)}</small>` : ''}</span>`; }).join('')}${o.length > 4 ? `<span class="mehr">+ ${o.length - 4} weitere</span>` : ''}</div>`
+      : '<div class="w-offen"><span class="mehr">Alles erledigt</span></div>';
+  }
+  return `<div class="w-zeile${klasse(b)}${vorbei ? ' vorbei' : ''}${laeuft ? ' laeuft' : ''}" data-block="${esc(b.id)}" style="${stil(b)}">
     <div class="w-zeit"><b>${b.von}</b><span>${b.art === 'heim' ? '' : b.bis}</span></div>
     <div class="w-strich"></div>
-    <div class="w-text"><b>${esc(titel(b))}</b>${b.ort ? `<span>${esc(b.ort)}</span>` : ''}${liHtml}</div>${neben}</div>`;
+    <div class="w-text"><b>${esc(titel(b))}</b>${b.ort || b.flex ? `<span>${[b.flex ? 'flexibel' : '', b.ort || ''].filter(Boolean).map(esc).join(' · ')}</span>` : ''}${offenHtml}${liHtml}</div>${neben}</div>`;
 }
 function heuteHtml() {
   const jetzt = new Date();
@@ -160,22 +177,16 @@ function heuteHtml() {
   let rows = '';
   let ende = null;
   for (const b of bl) {
-    if (ende !== null && min(b.von) - ende >= 45) rows += `<div class="w-luecke">frei · ${dauer(min(b.von) - ende)}</div>`;
+    if (ende !== null && b.art !== 'essen' && min(b.von) - ende >= 45) rows += `<div class="w-luecke">frei · ${dauer(min(b.von) - ende)}</div>`;
     rows += zeileHtml(b, jetztM, istHeute, tag);
     ende = Math.max(ende ?? 0, min(b.bis));
   }
   html += `<div class="gruppe w-zeitleiste${daheim(tag, d) ? ' w-daheim' : ''}">${rows}</div>`;
-  const bed = bedarfAm(tag).filter((b) => !istHeute || min(b.bis) > jetztM);
-  if (bed.length && !daheim(tag, d)) {
-    const nach = {};
-    for (const b of bed) (nach[b.modul] ||= []).push(b);
-    html += `<div class="unterlabel">Bei Bedarf</div><div class="w-bedarf">${Object.entries(nach).map(([m, l]) => `<div class="w-bed-zeile" style="--c:${modulFarbe(m)}"><b>${esc(m)}-TÜ</b><span>${l.map((b) => `${b.von}${b.ort ? ` ${esc(b.ort)}` : ''}`).join(' · ')}</span></div>`).join('')}</div>`;
-  }
   return html;
 }
 
 /* ---------- Woche als Raster ---------- */
-const START = 8 * 60; const ENDE = 18 * 60; const PX = 0.95;
+const START = 8 * 60; const ENDE = 22 * 60; const PX = 0.62;
 function rasterHtml() {
   const jetzt = new Date();
   const tagH = tagVon(jetzt);
@@ -185,7 +196,7 @@ function rasterHtml() {
   const mo = montag(basis);
   const h = (ENDE - START) * PX;
   let achse = '';
-  for (let m = START; m <= ENDE; m += 60) achse += `<span style="top:${(m - START) * PX}px">${m / 60}</span>`;
+  for (let m = START; m <= ENDE; m += 120) achse += `<span style="top:${(m - START) * PX}px">${m / 60}</span>`;
   let spalten = '';
   for (let t = 1; t <= 5; t++) {
     const bl = bloeckeAm(t, basis);
@@ -193,24 +204,16 @@ function rasterHtml() {
     const kloetze = bl.map((b) => {
       const von = Math.max(min(b.von), START); const bis = Math.min(min(b.bis), ENDE);
       const hoehe = (bis - von) * PX;
-      const klein = hoehe < 34;
-      return `<button class="w-klotz${klein ? ' klein' : ''}${b.art !== 'uni' ? ' eigen' : ''}" data-block="${esc(b.id)}" style="top:${(von - START) * PX}px;height:${hoehe - 2}px;--c:${farbe(b)}">${b.art === 'essen' ? icon('besteck', 12, 2.2) : `<b>${esc(kurz(b))}</b>${!klein && b.typ ? `<span>${esc(b.typ)}</span>` : ''}`}</button>`;
+      const klein = hoehe < 30;
+      if (b.art === 'essen') return `<button class="w-klotz art-essen" data-block="${esc(b.id)}" style="top:${(von - START) * PX}px;height:${hoehe}px">${icon('besteck', 10, 2.2)}</button>`;
+      return `<button class="w-klotz${klasse(b)}${klein ? ' klein' : ''}" data-block="${esc(b.id)}" style="top:${(von - START) * PX}px;height:${hoehe - 2}px;${stil(b)}"><b>${esc(kurz(b))}</b>${!klein && (b.typ || (b.art === 'lernen' && b.modul)) ? `<span>${esc(b.typ || 'selbst')}</span>` : ''}</button>`;
     }).join('');
     const linie = t === tagH && jetztM > START && jetztM < ENDE ? `<i class="w-jetzt" style="top:${(jetztM - START) * PX}px"></i>` : '';
     const dt = addDays(mo, t - 1);
     spalten += `<div class="w-spalte${t === tagH ? ' heute' : ''}${zu ? ' zu' : ''}"><div class="w-kopf">${WT[t % 7]}<span>${dt.getDate()}.</span></div><div class="w-flaeche" style="height:${h}px">${kloetze}${linie}</div></div>`;
   }
-  return `<div class="w-raster"><div class="w-achse" style="height:${h}px">${achse}</div>${spalten}</div>`;
-}
-function bedarfHtml() {
-  const nach = {};
-  for (const b of D().bedarf || []) (nach[b.modul] ||= []).push(b);
-  if (!Object.keys(nach).length) return '';
-  return `<div class="gruppe-titel"><span>Tutorübungen bei Bedarf</span></div><div class="gruppe">${Object.entries(nach).map(([m, l]) => {
-    const tage = {};
-    for (const b of l.sort((a, c) => a.tag - c.tag || min(a.von) - min(c.von))) (tage[b.tag] ||= []).push(b.von);
-    return `<div class="zeile w-bed-gross" style="--c:${modulFarbe(m)}"><span class="w-pille">${esc(m)}</span><span class="haupt">${Object.entries(tage).map(([t, z]) => `<b>${WT[t % 7]}</b> ${[...new Set(z)].join(', ')}`).join(' · ')}</span></div>`;
-  }).join('')}</div>`;
+  return `<div class="w-raster" style="--std:${60 * PX}px"><div class="w-achse" style="height:${h}px">${achse}</div>${spalten}</div>
+  <div class="w-legende"><span><i class="l-uni"></i>Uni</span><span><i class="l-lernen"></i>Selbst lernen</span><span><i class="l-flex"></i>flexibel</span></div>`;
 }
 function listenHtml() {
   const ls = listen();
@@ -225,7 +228,7 @@ function heimHtml() {
   const t = tagVon(new Date());
   if (t > 4) return '';
   const an = heimDiese();
-  return `<div class="gruppe"><button class="zeile w-heim" data-heim><span class="w-li-ic" style="--c:${ART.heim.farbe}">${icon('haus', 17, 2.3)}</span><span class="haupt">Diese Woche heimfahren<small>${an ? 'Donnerstag nach dem Puffer, Freitag frei' : 'Donnerstag nach der Uni'}</small></span><span class="schalter${an ? ' an' : ''}"></span></button></div>`;
+  return `<div class="gruppe"><button class="zeile w-heim" data-heim><span class="w-li-ic" style="--c:${ART.heim.farbe}">${icon('haus', 17, 2.3)}</span><span class="haupt">Diese Woche heimfahren<small>${an ? 'Donnerstag ab 17:30, Freitag daheim' : 'Donnerstag nach der Uni'}</small></span><span class="schalter${an ? ' an' : ''}"></span></button></div>`;
 }
 
 /* ---------- Render ---------- */
@@ -240,7 +243,7 @@ export function render() {
   $('woche-seg').style.setProperty('--i', sitz.ansicht === 'heute' ? 0 : 1);
   el.innerHTML = sitz.ansicht === 'heute'
     ? heuteHtml() + heimHtml() + listenHtml()
-    : rasterHtml() + heimHtml() + bedarfHtml();
+    : rasterHtml() + heimHtml();
 }
 
 /* ---------- Blatt: Block ---------- */
