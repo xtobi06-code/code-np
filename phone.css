@@ -314,3 +314,4 @@ body.glasapp.gescrollt::before { opacity: 1; }
 .w-vorschau { margin: -6px 4px 14px; font-size: 13.5px; }
 .w-tagknopf.daheim .w-mini::after { content: "daheim"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; color: var(--t3); writing-mode: vertical-rl; }
 .w-mini i.essen { background: var(--t3) !important; opacity: .45; }
+.w-blk-liste.kurz { margin: 0 0 0 auto; flex: none; padding: 2px 8px 2px 6px; font-size: 12.5px; }

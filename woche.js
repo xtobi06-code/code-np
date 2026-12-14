@@ -158,12 +158,16 @@ function blockHtml(b, tag) {
   if (b.offen && !daheim(tag)) { const n = offenDieseWoche().length; zweite = `${b.von}–${b.bis} · ${n ? `${n} offen` : 'nichts offen'}`; }
   const li = b.liste && listeVon(b.liste);
   let liHtml = '';
-  if (li && !klein && h >= 66) {
+  let liKurz = '';
+  if (li) {
     const f = fortschritt(li.id);
-    liHtml = `<span class="w-blk-liste" data-liste="${esc(li.id)}">${icon(f.lauf?.ende ? 'check' : 'liste', 13, 2.4)}${esc(li.titel)} ${f.lauf?.ende ? 'fertig' : `${f.k}/${f.n}`}</span>`;
+    const stand = f.lauf?.ende ? 'fertig' : `${f.k}/${f.n}`;
+    // Nur bei genug Höhe als eigene Zeile, sonst kompakt neben dem Titel
+    if (h >= 100) liHtml = `<span class="w-blk-liste" data-liste="${esc(li.id)}">${icon(f.lauf?.ende ? 'check' : 'liste', 13, 2.4)}${esc(li.titel)} ${stand}</span>`;
+    else liKurz = `<span class="w-blk-liste kurz" data-liste="${esc(li.id)}">${icon(f.lauf?.ende ? 'check' : 'liste', 12, 2.4)}${stand}</span>`;
   }
   return `<div class="w-blk${b.gesperrt ? ' fix' : ''}${klein ? ' klein' : ''} art-${b.art}" data-block="${esc(b.id)}" style="top:${y(von)}px;height:${h - 3}px;--c:${farbe(b)}">
-    <div class="w-blk-zeile"><b>${esc(titel(b))}</b>${klein && h >= 30 ? `<em>${b.von}–${b.bis}</em>` : ''}${b.gesperrt ? icon('schloss', 12, 2.4) : ''}</div>
+    <div class="w-blk-zeile"><b>${esc(titel(b))}</b>${klein && h >= 30 ? `<em>${b.von}–${b.bis}</em>` : ''}${b.gesperrt ? icon('schloss', 12, 2.4) : ''}${liKurz}</div>
     ${klein ? '' : `<span>${zweite}</span>`}${liHtml}${b.gesperrt || h < 50 ? '' : '<i class="w-griff"></i>'}</div>`;
 }
 function tagHtml(tag) {
