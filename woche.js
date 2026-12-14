@@ -17,7 +17,7 @@ const tagVon = (d) => d.getDay() || 7;
 const TYP = { VO: 'Vorlesung', 'ZÜ': 'Zentralübung', 'TÜ': 'Tutorübung' };
 const ARTEN = [
   ['uni', 'Uni', '#64d2ff'], ['lernen', 'Lernen', '#5e5ce6'], ['gym', 'Gym', '#ff375f'], ['cardio', 'Cardio', '#30d158'],
-  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['packen', 'Packen', '#30b0c7'], ['fertig', 'Fertigmachen', '#ffd60a'], ['sonst', 'Sonstiges', '#8e8e93'],
+  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['packen', 'Packen', '#30b0c7'], ['fertig', 'Fertigmachen', '#ac8e68'], ['sonst', 'Sonstiges', '#8e8e93'],
 ];
 const ART = Object.fromEntries(ARTEN.map(([k, n, f]) => [k, { name: n, farbe: f }]));
 const farbe = (b) => ((b.art === 'uni' || b.art === 'lernen') && b.modul ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
@@ -222,11 +222,11 @@ function tagHtml(tag) {
 function tageHtml() {
   const mo = montag(basis());
   const heute = isoDate(new Date());
-  const H = 64; const s = H / (22 * 60 - 8 * 60);
+  const H = 64; const M0 = 6 * 60; const M1 = 23 * 60; const s = H / (M1 - M0);
   let html = '<div class="w-tage">';
   for (let t = 1; t <= 5; t++) {
     const d = addDays(mo, t - 1);
-    const striche = bloeckeAm(t, HAT_VARIANTE(t) ? wocheVariante() : null).map((b) => `<i class="${b.art === 'essen' ? 'essen' : ''}" style="top:${Math.max(0, (min(b.von) - 480) * s)}px;height:${Math.max(2, (min(b.bis) - min(b.von)) * s - 1)}px;background:${farbe(b)}"></i>`).join('');
+    const striche = bloeckeAm(t, HAT_VARIANTE(t) ? wocheVariante() : null).map((b) => `<i class="${b.art === 'essen' ? 'essen' : ''}" style="top:${(Math.max(min(b.von), M0) - M0) * s}px;height:${Math.max(2, (Math.min(min(b.bis), M1) - Math.max(min(b.von), M0)) * s - 1)}px;background:${farbe(b)}"></i>`).join('');
     const weg = HAT_VARIANTE(t) && wocheVariante() === 'heim' && !bloeckeAm(t).length;
     html += `<button class="w-tagknopf${weg ? ' daheim' : ''}${t === sitz.tag ? ' an' : ''}${isoDate(d) === heute ? ' heute' : ''}" data-tagwahl="${t}"><b>${WT[t % 7]}</b><span>${d.getDate()}</span><div class="w-mini" style="height:${H}px">${striche}</div></button>`;
   }
