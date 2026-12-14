@@ -310,3 +310,5 @@ body.glasapp.gescrollt::before { opacity: 1; }
 .w-punkt.an .haupt { color: var(--t2); }
 .w-punkt .neben { font-size: 14px; }
 .w-x { border: 0; background: var(--seg); color: var(--t2); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none; }
+.w-variante { margin: -2px 0 16px; }
+.w-vorschau { margin: -6px 4px 14px; font-size: 13.5px; }

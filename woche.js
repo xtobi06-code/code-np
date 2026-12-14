@@ -24,18 +24,22 @@ const farbe = (b) => ((b.art === 'uni' || b.art === 'lernen') && b.modul ? modul
 const titel = (b) => (b.art === 'uni' && b.modul ? `${b.modul} ${TYP[b.typ] || b.typ || ''}`.trim() : b.titel || ART[b.art]?.name || 'Block');
 
 let ctx = null;
-const sitz = { tag: null, liste: null, bearbeiten: false, entwurf: null, neu: false, nachZug: 0 };
+const sitz = { variante: null, tag: null, liste: null, bearbeiten: false, entwurf: null, neu: false, nachZug: 0 };
 
 /* ---------- Woche: Heimfahrt und Blöcke ---------- */
 // Am Wochenende plant man schon die kommende Woche
 const basis = () => { const j = new Date(); return tagVon(j) > 5 ? addDays(montag(j), 7) : j; };
 const wocheEintrag = (d) => (D().wochen || []).find((w) => w.id === kwKey(d));
 const heimDiese = (d = basis()) => !!wocheEintrag(d)?.heim;
-const sichtbar = (b, d) => !b.nur || (b.nur === 'heim' ? heimDiese(d) : !heimDiese(d));
-function bloeckeAm(tag, d = basis()) {
-  return (D().bloecke || []).filter((b) => b.tag === tag && sichtbar(b, d)).sort((a, b) => min(a.von) - min(b.von));
+// Donnerstag und Freitag gibt es zweimal: normale Woche und Heimfahrt-Woche.
+const HAT_VARIANTE = (tag) => tag >= 4;
+const wocheVariante = (d = basis()) => (heimDiese(d) ? 'heim' : 'bleiben');
+const varianteFuer = (tag) => (HAT_VARIANTE(tag) ? (sitz.variante || wocheVariante()) : null);
+const sichtbar = (b, v) => !b.nur || !v || b.nur === v;
+function bloeckeAm(tag, v = varianteFuer(tag)) {
+  return (D().bloecke || []).filter((b) => b.tag === tag && !b.geloescht && sichtbar(b, v)).sort((a, b) => min(a.von) - min(b.von));
 }
-const daheim = (tag, d = basis()) => heimDiese(d) && tag === 5;
+const daheim = () => false;
 function heimUmschalten() {
   const d = basis();
   const id = kwKey(d);
@@ -43,6 +47,7 @@ function heimUmschalten() {
   const an = !w?.heim;
   if (w) aendereOp('woche.json', { liste: 'wochen', ids: [id], felder: { heim: an } }, 'Heimfahrt geändert').catch(() => {});
   else aendereOp('woche.json', { liste: 'wochen', neu: { id, heim: an } }, 'Heimfahrt geändert').catch(() => {});
+  sitz.variante = null;
   haptik();
   render();
 }
@@ -173,7 +178,9 @@ function tagHtml(tag) {
   for (let m = T0; m <= T1; m += 60) linien += `<div class="w-std" style="top:${y(m)}px"><span>${pad(m / 60)}</span></div>`;
   const freiHtml = frei.map(([a, b]) => `<button class="w-frei" data-frei="${a}-${b}" style="top:${y(a) + 2}px;height:${(b - a) * PX - 5}px">${icon('plus', 14, 2.6)}<span>${hm(a)}–${hm(b)} · ${dauer(b - a)} frei</span></button>`).join('');
   const jetztHtml = istHeute && jm > T0 && jm < T1 ? `<i class="w-jetzt" style="top:${y(jm)}px"></i>` : '';
-  return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${daheim(tag) ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>
+  const v = varianteFuer(tag);
+  const wahl = v ? `<div class="segment w-variante" style="--n:2;--i:${v === 'heim' ? 1 : 0}"><button data-variante="bleiben" class="${v === 'bleiben' ? 'an' : ''}">Normale Woche</button><button data-variante="heim" class="${v === 'heim' ? 'an' : ''}">Heimfahrt</button></div>` : '';
+  return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${!bl.length && v === 'heim' ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>${wahl}${v && v !== wocheVariante() ? `<p class="w-hinweis w-vorschau">Du bearbeitest die ${v === 'heim' ? 'Heimfahrt-Woche' : 'normale Woche'}. Diese Woche gilt die andere.</p>` : ''}
   <div class="w-tag${daheim(tag) ? ' zu' : ''}" id="w-tag" data-tag="${tag}" style="height:${y(T1)}px">${linien}${freiHtml}${bl.map((b) => blockHtml(b, tag)).join('')}${jetztHtml}</div>`;
 }
 function tageHtml() {
@@ -183,7 +190,7 @@ function tageHtml() {
   let html = '<div class="w-tage">';
   for (let t = 1; t <= 5; t++) {
     const d = addDays(mo, t - 1);
-    const striche = bloeckeAm(t).filter((b) => b.art !== 'essen').map((b) => `<i style="top:${Math.max(0, (min(b.von) - 480) * s)}px;height:${Math.max(2, (min(b.bis) - min(b.von)) * s - 1)}px;background:${farbe(b)}"></i>`).join('');
+    const striche = bloeckeAm(t, HAT_VARIANTE(t) ? wocheVariante() : null).filter((b) => b.art !== 'essen').map((b) => `<i style="top:${Math.max(0, (min(b.von) - 480) * s)}px;height:${Math.max(2, (min(b.bis) - min(b.von)) * s - 1)}px;background:${farbe(b)}"></i>`).join('');
     html += `<button class="w-tagknopf${t === sitz.tag ? ' an' : ''}${isoDate(d) === heute ? ' heute' : ''}" data-tagwahl="${t}"><b>${WT[t % 7]}</b><span>${d.getDate()}</span><div class="w-mini" style="height:${H}px">${striche}</div></button>`;
   }
   return `${html}</div>`;
@@ -191,8 +198,7 @@ function tageHtml() {
 function bilanzHtml() {
   let uni = 0; let lernen = 0; let gym = 0; let cardio = 0; let abende = 0;
   for (let t = 1; t <= 5; t++) {
-    const bl = bloeckeAm(t);
-    if (daheim(t)) continue;
+    const bl = bloeckeAm(t, HAT_VARIANTE(t) ? wocheVariante() : null);
     for (const b of bl) {
       const m = min(b.bis) - min(b.von);
       if (b.art === 'uni') uni += m;
@@ -216,7 +222,7 @@ function bilanzHtml() {
 }
 function heimHtml() {
   const an = heimDiese();
-  return `<div class="gruppe"><button class="zeile w-heim" data-heim><span class="haupt">Diese Woche heimfahren<small>${an ? 'Heimfahrt-Blöcke an, Freitag daheim' : 'Aus: normale Woche in Garching'}</small></span><span class="schalter${an ? ' an' : ''}"></span></button></div>`;
+  return `<div class="gruppe"><button class="zeile w-heim" data-heim><span class="haupt">Diese Woche heimfahren<small>${an ? 'Do und Fr laufen nach dem Heimfahrt-Plan' : 'Do und Fr laufen nach dem normalen Plan'}</small></span><span class="schalter${an ? ' an' : ''}"></span></button></div>`;
 }
 
 /* ---------- Render ---------- */
@@ -307,7 +313,7 @@ function zeichneBlock() {
   <div class="zeile"><input class="feld" data-f="ort" value="${esc(e.ort || '')}" placeholder="Ort oder Notiz" autocomplete="off"></div></div>
   <div class="unterlabel">Checkliste</div>${chips('liste', [['', 'Keine'], ...listen().map((l) => [l.id, l.titel, l.farbe])], e.liste || '')}
   <div class="gruppe w-feldgr"><button class="zeile w-heim" data-fix><span class="haupt">Fixieren<small>Lässt sich dann nicht mehr verschieben</small></span><span class="schalter${e.gesperrt ? ' an' : ''}"></span></button></div>
-  ${e.nur ? `<p class="w-hinweis">${e.nur === 'heim' ? 'Erscheint nur in Wochen mit Heimfahrt.' : 'Erscheint nur, wenn du nicht heimfährst.'}</p>` : ''}
+  ${HAT_VARIANTE(e.tag) ? `<p class="w-hinweis">Gilt für die ${(sitz.neu ? varianteFuer(e.tag) : e.nur || varianteFuer(e.tag)) === 'heim' ? 'Heimfahrt-Woche' : 'normale Woche'}.</p>` : ''}
   ${sitz.neu ? '' : '<button class="loeschknopf" id="wb-loeschen">Block löschen</button>'}`;
   $('wb-inhalt').innerHTML = html;
 }
@@ -318,6 +324,7 @@ function blockSichern() {
   if (e.art === 'uni' && !e.modul) { toast('Bitte ein Modul wählen'); return; }
   const sauber = { ...e };
   for (const k of Object.keys(sauber)) if (sauber[k] === '' || sauber[k] == null || sauber[k] === false) delete sauber[k];
+  if (HAT_VARIANTE(sauber.tag)) sauber.nur = sitz.neu || !e.nur ? varianteFuer(sauber.tag) : e.nur; else delete sauber.nur;
   if (sauber.art !== 'uni') delete sauber.typ;
   if (sauber.art !== 'uni' && sauber.art !== 'lernen') { delete sauber.modul; delete sauber.modul2; }
   if (sitz.neu) aendereOp('woche.json', { liste: 'bloecke', neu: sauber }, 'Block angelegt').catch(() => {});
@@ -396,6 +403,8 @@ export function init(c) {
     if (Date.now() - sitz.nachZug < 400) return;
     const st = e.target.closest('[data-ziel]');
     if (st) { zielAendern(st.dataset.ziel, Number(st.dataset.r)); return; }
+    const va = e.target.closest('[data-variante]');
+    if (va) { sitz.variante = va.dataset.variante === wocheVariante() ? null : va.dataset.variante; haptik(); render(); return; }
     const tw = e.target.closest('[data-tagwahl]');
     if (tw) { sitz.tag = Number(tw.dataset.tagwahl); haptik(); render(); return; }
     const l = e.target.closest('[data-liste]');
