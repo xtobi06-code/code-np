@@ -152,15 +152,11 @@ function aufstehen(tag, v = varianteFuer(tag)) {
 }
 function schlafen(tag, v = varianteFuer(tag)) {
   if (aufstehen(tag, v) == null) return null;
+  const r = (D().rahmen || []).find((x) => x.id === rahmenId(tag, v));
+  if (r?.schlaf) { const m = min(r.schlaf); return m < 12 * 60 ? m + 24 * 60 : m; }
   // Donnerstag in Moosbach-Woche und Freitag: kein Unitag danach, also 16 h nach dem Aufstehen
   const morgen = tag < 5 ? aufstehen(tag + 1, tag + 1 >= 4 ? wocheVariante() : null) : null;
   return morgen != null ? morgen + 24 * 60 - SCHLAF : aufstehen(tag, v) + 16 * 60;
-}
-function aufstehenSetzen(tag, wert) {
-  const id = rahmenId(tag);
-  if ((D().rahmen || []).some((x) => x.id === id)) aendereOp('woche.json', { liste: 'rahmen', ids: [id], felder: { auf: wert } }, 'Aufstehen geändert', true).catch(() => {});
-  else aendereOp('woche.json', { liste: 'rahmen', neu: { id, auf: wert } }, 'Aufstehen geändert', true).catch(() => {});
-  render();
 }
 function luecken(bl, tag) {
   const res = [];
@@ -205,9 +201,9 @@ function tagHtml(tag) {
   const auf = bl.length ? aufstehen(tag) : null;
   const zuBettEcht = bl.length ? schlafen(tag) : null;
   const zuBett = zuBettEcht == null ? null : Math.min(zuBettEcht, T1);
-  const rahmenHtml = auf == null ? '' : `<div class="w-rahmen auf" style="top:${y(auf)}px"><span>${icon('wecker', 13, 2.3)}Aufstehen <input type="time" step="900" class="w-aufzeit" data-auf="${tag}" value="${hm(auf)}"></span></div>
+  const rahmenHtml = auf == null ? '' : `<div class="w-rahmen auf" style="top:${y(auf)}px"><button data-rahmen="${tag}">${icon('wecker', 13, 2.3)}Aufstehen <b>${hm(auf)}</b></button></div>
     <div class="w-nacht" style="top:0;height:${y(auf)}px"></div>
-    <div class="w-rahmen ab" style="top:${y(zuBett)}px"><span>${icon('mond', 13, 2.3)}Schlafen ${hm(zuBettEcht % 1440)}<small>8 h Schlaf</small></span></div>
+    <div class="w-rahmen ab" style="top:${y(zuBett)}px"><button data-rahmen="${tag}">${icon('mond', 13, 2.3)}Schlafen <b>${hm(zuBettEcht % 1440)}</b>${(D().rahmen || []).find((x) => x.id === rahmenId(tag))?.schlaf ? '' : '<small>8 h Schlaf</small>'}</button></div>
     <div class="w-nacht" style="top:${y(zuBett)}px;height:${y(T1) - y(zuBett)}px"></div>`;
   const freiMin = frei.reduce((s, [a, b]) => s + b - a, 0);
   let linien = '';
@@ -354,7 +350,34 @@ function zeichneBlock() {
   ${sitz.neu ? '' : '<button class="loeschknopf" id="wb-loeschen">Block löschen</button>'}`;
   $('wb-inhalt').innerHTML = html;
 }
+function rahmenBlatt(tag) {
+  const r = (D().rahmen || []).find((x) => x.id === rahmenId(tag)) || {};
+  sitz.neu = false;
+  sitz.entwurf = { rahmen: true, tag, id: rahmenId(tag), auf: hm(aufstehen(tag)), schlaf: r.schlaf || '', autoSchlaf: !r.schlaf };
+  zeichneRahmen();
+  ctx.oeffne('blatt-wblock');
+}
+function zeichneRahmen() {
+  const e = sitz.entwurf;
+  $('wb-titel').textContent = `${WT_LANG[e.tag % 7]} · Tagesrahmen`;
+  const auto = schlafen(e.tag) % 1440;
+  $('wb-inhalt').innerHTML = `<div class="gruppe w-feldgr"><div class="zeile"><span class="haupt">Aufstehen</span><input type="time" class="datumfeld" data-rf="auf" step="900" value="${e.auf}"></div></div>
+  <div class="gruppe w-feldgr"><button class="zeile w-heim" data-autoschlaf><span class="haupt">Schlafen automatisch<small>8 h vor dem nächsten Aufstehen</small></span><span class="schalter${e.autoSchlaf ? ' an' : ''}"></span></button>
+  ${e.autoSchlaf ? '' : `<div class="zeile"><span class="haupt">Schlafen</span><input type="time" class="datumfeld" data-rf="schlaf" step="900" value="${e.schlaf || hm(auto)}"></div>`}</div>`;
+}
+function rahmenSichern() {
+  const e = sitz.entwurf;
+  if (!e.auf) { toast('Bitte eine Aufstehzeit wählen'); return; }
+  const felder = { auf: e.auf };
+  const weg = [];
+  if (!e.autoSchlaf && e.schlaf) felder.schlaf = e.schlaf; else weg.push('schlaf');
+  if ((D().rahmen || []).some((x) => x.id === e.id)) aendereOp('woche.json', { liste: 'rahmen', ids: [e.id], felder, weg }, 'Tagesrahmen geändert').catch(() => {});
+  else aendereOp('woche.json', { liste: 'rahmen', neu: { id: e.id, ...felder } }, 'Tagesrahmen geändert').catch(() => {});
+  ctx.schliesse();
+  render();
+}
 function blockSichern() {
+  if (sitz.entwurf?.rahmen) { rahmenSichern(); return; }
   const e = sitz.entwurf;
   if (!e) return;
   if (!e.von || !e.bis || min(e.bis) <= min(e.von)) { toast('Ende muss nach dem Beginn liegen'); return; }
@@ -440,6 +463,8 @@ export function init(c) {
     if (Date.now() - sitz.nachZug < 400) return;
     const st = e.target.closest('[data-ziel]');
     if (st) { zielAendern(st.dataset.ziel, Number(st.dataset.r)); return; }
+    const ra = e.target.closest('[data-rahmen]');
+    if (ra) { rahmenBlatt(Number(ra.dataset.rahmen)); return; }
     const va = e.target.closest('[data-variante]');
     if (va) { if (va.dataset.variante !== wocheVariante()) heimUmschalten(); return; }
     const tw = e.target.closest('[data-tagwahl]');
@@ -453,10 +478,6 @@ export function init(c) {
     const b = e.target.closest('[data-block]');
     if (b) blockBlatt(b.dataset.block);
   });
-  inh.addEventListener('change', (e) => {
-    const a = e.target.closest('[data-auf]');
-    if (a && a.value) aufstehenSetzen(Number(a.dataset.auf), a.value);
-  });
   inh.addEventListener('pointerdown', zugStart);
   window.addEventListener('pointermove', zugBewegung);
   window.addEventListener('pointerup', zugEnde);
@@ -467,6 +488,10 @@ export function init(c) {
   $('wb-sichern').onclick = blockSichern;
   $('wb-inhalt').addEventListener('click', (e) => {
     const en = sitz.entwurf;
+    if (en?.rahmen) {
+      if (e.target.closest('[data-autoschlaf]')) { en.autoSchlaf = !en.autoSchlaf; zeichneRahmen(); }
+      return;
+    }
     const ch = e.target.closest('.w-chips .chip');
     if (ch) {
       const feld = ch.closest('[data-feld]').dataset.feld;
@@ -486,6 +511,8 @@ export function init(c) {
     }
   });
   $('wb-inhalt').addEventListener('input', (e) => {
+    const rf = e.target.dataset.rf;
+    if (rf && sitz.entwurf) { sitz.entwurf[rf] = e.target.value; return; }
     const f = e.target.dataset.f;
     if (f && sitz.entwurf) sitz.entwurf[f] = e.target.value;
   });
