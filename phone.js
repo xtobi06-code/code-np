@@ -68,7 +68,7 @@ function zeigeTab() {
   $('titel').textContent = TITEL[S.tab];
   document.documentElement.style.setProperty('--tint-farbe', TINT[S.tab]);
   document.documentElement.style.setProperty('--tab-farbe', TAB_FARBE[S.tab]);
-  $('neu').setAttribute('aria-label', S.tab === 'finanzen' ? 'Ausgabe hinzufügen' : S.tab === 'woche' ? 'Checkliste anlegen' : S.tab === 'einkauf' ? 'Artikel hinzufügen' : 'Aufgabe hinzufügen');
+  $('neu').setAttribute('aria-label', S.tab === 'finanzen' ? 'Ausgabe hinzufügen' : S.tab === 'woche' ? 'Block anlegen' : S.tab === 'einkauf' ? 'Artikel hinzufügen' : 'Aufgabe hinzufügen');
   segmenteSetzen();
   $('fin-uebersicht').hidden = S.finAnsicht !== 'uebersicht';
   $('fin-verlauf').hidden = S.finAnsicht !== 'verlauf';
@@ -94,7 +94,7 @@ document.querySelectorAll('.segment[data-seg]').forEach((seg) => seg.addEventLis
 }));
 $('neu').onclick = () => {
   if (S.tab === 'finanzen') kostenBlatt();
-  else if (S.tab === 'woche') Woche.neueListe();
+  else if (S.tab === 'woche') Woche.neuerBlock();
   else (S.tab === 'einkauf' ? $('einkauf-input') : $('todo-input')).focus();
 };
 

@@ -1,6 +1,7 @@
-// Tab „Woche“: Wochenplan aus woche.json, Heute-Zeitleiste und Checklisten mit Uhrzeit-Protokoll.
+// Tab „Woche“: Wochenplan zum aktiven Planen. Tagesansicht mit freien Fenstern, Blöcke anlegen,
+// verschieben (lange drücken und ziehen), Dauer ändern (unterer Rand), fixieren; Wochenbilanz mit Zielen; Checklisten.
 import { F, aendereOp } from './shared/core.js';
-import { modulFarbe, module, offene, ueberfaellig, kwVon, badgeHtml, metaText } from './shared/tasks.js';
+import { modulFarbe, module, offene, ueberfaellig, kwVon } from './shared/tasks.js';
 import { icon } from './shared/icons.js';
 import { toast } from './shared/app.js';
 import { haptik } from './shared/bewegung.js';
@@ -10,48 +11,41 @@ const $ = (id) => document.getElementById(id);
 const D = () => F['woche.json'] || {};
 const min = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
 const hm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-const dauer = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+const dauer = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`);
+const stunden = (m) => `${(Math.round(m / 6) / 10).toLocaleString('de-DE')} h`;
 const tagVon = (d) => d.getDay() || 7;
 const TYP = { VO: 'Vorlesung', 'ZÜ': 'Zentralübung', 'TÜ': 'Tutorübung' };
-const ART = {
-  essen: { farbe: '#a1a1a6', ic: 'besteck' },
-  gym: { farbe: '#ff375f', ic: 'herz' },
-  lernen: { farbe: '#5e5ce6', ic: 'buch' },
-  puffer: { farbe: '#64d2ff', ic: 'uhr' },
-  heim: { farbe: '#bf5af2', ic: 'haus' },
-};
-const farbe = (b) => (b.modul ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
-const farbe2 = (b) => (b.modul2 ? modulFarbe(b.modul2) : farbe(b));
-const stil = (b) => `--c:${farbe(b)};--c2:${farbe2(b)}`;
-const klasse = (b) => ` art-${b.art}${b.flex ? ' flex' : ''}`;
-const titel = (b) => (b.art === 'uni' ? `${b.modul} ${TYP[b.typ] || b.typ}` : b.titel || '');
-const kurz = (b) => (b.modul ? (b.modul2 ? `${b.modul}·${b.modul2}` : b.modul) : (b.titel || '').split('-')[0]);
-const eigen = (b) => b.art !== 'uni';
+const ARTEN = [
+  ['uni', 'Uni', '#64d2ff'], ['lernen', 'Lernen', '#5e5ce6'], ['gym', 'Gym', '#ff375f'], ['cardio', 'Cardio', '#30d158'],
+  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['sonst', 'Sonstiges', '#8e8e93'],
+];
+const ART = Object.fromEntries(ARTEN.map(([k, n, f]) => [k, { name: n, farbe: f }]));
+const farbe = (b) => ((b.art === 'uni' || b.art === 'lernen') && b.modul ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
+const titel = (b) => (b.art === 'uni' && b.modul ? `${b.modul} ${TYP[b.typ] || b.typ || ''}`.trim() : b.titel || ART[b.art]?.name || 'Block');
 
 let ctx = null;
-const sitz = { ansicht: 'heute', liste: null, bearbeiten: false, block: null };
+const sitz = { tag: null, liste: null, bearbeiten: false, entwurf: null, neu: false, nachZug: 0 };
 
 /* ---------- Woche: Heimfahrt und Blöcke ---------- */
-const wocheEintrag = (d = new Date()) => (D().wochen || []).find((w) => w.id === kwKey(d));
-const heimDiese = (d = new Date()) => !!wocheEintrag(d)?.heim;
-function bloeckeAm(tag, d = new Date()) {
-  const heim = heimDiese(d);
-  return (D().bloecke || [])
-    .filter((b) => b.tag === tag && (!b.nur || (b.nur === 'heim' ? heim : !heim)))
-    .sort((a, b) => min(a.von) - min(b.von));
+// Am Wochenende plant man schon die kommende Woche
+const basis = () => { const j = new Date(); return tagVon(j) > 5 ? addDays(montag(j), 7) : j; };
+const wocheEintrag = (d) => (D().wochen || []).find((w) => w.id === kwKey(d));
+const heimDiese = (d = basis()) => !!wocheEintrag(d)?.heim;
+const sichtbar = (b, d) => !b.nur || (b.nur === 'heim' ? heimDiese(d) : !heimDiese(d));
+function bloeckeAm(tag, d = basis()) {
+  return (D().bloecke || []).filter((b) => b.tag === tag && sichtbar(b, d)).sort((a, b) => min(a.von) - min(b.von));
 }
-const daheim = (tag, d = new Date()) => heimDiese(d) && tag === 5;
-
+const daheim = (tag, d = basis()) => heimDiese(d) && tag === 5;
 function heimUmschalten() {
-  const id = kwKey(new Date());
-  const w = wocheEintrag();
+  const d = basis();
+  const id = kwKey(d);
+  const w = wocheEintrag(d);
   const an = !w?.heim;
   if (w) aendereOp('woche.json', { liste: 'wochen', ids: [id], felder: { heim: an } }, 'Heimfahrt geändert').catch(() => {});
   else aendereOp('woche.json', { liste: 'wochen', neu: { id, heim: an } }, 'Heimfahrt geändert').catch(() => {});
   haptik();
   render();
 }
-
 /* ---------- Checklisten: Durchgänge ---------- */
 const listen = () => (D().listen || []).filter((l) => !l.geloescht);
 const listeVon = (id) => listen().find((l) => l.id === id);
@@ -127,93 +121,214 @@ function offenDieseWoche(d = new Date()) {
   return offene(F['aufgaben.json']?.aufgaben || [], 'studium', d).filter((a) => ueberfaellig(a, d) || kwVon(a) === kw || (a.faellig && a.faellig <= ende) || (a.datum && a.datum <= ende));
 }
 
-/* ---------- Heute ---------- */
-function zeileHtml(b, jetztM, istHeute, tag) {
-  const von = min(b.von); const bis = min(b.bis);
-  const vorbei = istHeute && jetztM >= bis;
-  const laeuft = istHeute && jetztM >= von && jetztM < bis;
-  let neben = '';
-  if (laeuft) neben = `<span class="w-status jetzt">noch ${dauer(bis - jetztM)}</span>`;
-  else if (istHeute && !vorbei && von - jetztM <= 90) neben = `<span class="w-status">in ${dauer(von - jetztM)}</span>`;
-  const li = b.liste && listeVon(b.liste);
-  let liHtml = '';
-  if (li && !daheim(tag)) {
-    const f = fortschritt(b.liste);
-    const fertig = f.lauf?.ende;
-    liHtml = `<button class="w-liste${fertig ? ' fertig' : ''}" data-liste="${esc(li.id)}" style="--c:${li.farbe}">${icon(fertig ? 'check' : 'liste', 15, 2.4)}<span>${esc(li.titel)}</span><b>${fertig ? `fertig ${zeitKurz(f.lauf.ende)}` : `${f.k}/${f.n}`}</b></button>`;
-  }
-  if (b.art === 'essen') return `<div class="w-essen${vorbei ? ' vorbei' : ''}" data-block="${esc(b.id)}"><span>${b.von}</span>${icon('besteck', 13, 2.2)}<span>Mittagessen</span></div>`;
-  let offenHtml = '';
-  if (b.offen && !vorbei) {
-    const o = offenDieseWoche();
-    offenHtml = o.length
-      ? `<div class="w-offen">${o.slice(0, 4).map((a) => { const t = a.modul && a.titel.startsWith(`${a.modul} `) ? a.titel.slice(a.modul.length + 1) : a.titel; const m = metaText(a); return `<span>${a.modul ? badgeHtml(a.modul) : ''}${esc(t)}${m ? `<small>${esc(m)}</small>` : ''}</span>`; }).join('')}${o.length > 4 ? `<span class="mehr">+ ${o.length - 4} weitere</span>` : ''}</div>`
-      : '<div class="w-offen"><span class="mehr">Alles erledigt</span></div>';
-  }
-  return `<div class="w-zeile${klasse(b)}${vorbei ? ' vorbei' : ''}${laeuft ? ' laeuft' : ''}" data-block="${esc(b.id)}" style="${stil(b)}">
-    <div class="w-zeit"><b>${b.von}</b><span>${b.art === 'heim' ? '' : b.bis}</span></div>
-    <div class="w-strich"></div>
-    <div class="w-text"><b>${esc(titel(b))}</b>${b.ort || b.flex ? `<span>${[b.flex ? 'flexibel' : '', b.ort || ''].filter(Boolean).map(esc).join(' · ')}</span>` : ''}${offenHtml}${liHtml}</div>${neben}</div>`;
-}
-function heuteHtml() {
-  const jetzt = new Date();
-  let tag = tagVon(jetzt);
-  let d = jetzt;
-  let istHeute = true;
-  let kopf = 'Heute';
-  // Abends nach dem letzten Termin und am Wochenende: der nächste Unitag
-  const heuteBl = tag <= 5 ? bloeckeAm(tag) : [];
-  const jetztM = jetzt.getHours() * 60 + jetzt.getMinutes();
-  if (tag > 5 || !heuteBl.length || (jetztM >= Math.max(...heuteBl.map((b) => min(b.bis))) && jetzt.getHours() >= 18)) {
-    istHeute = false;
-    d = addDays(jetzt, 1);
-    while (tagVon(d) > 5) d = addDays(d, 1);
-    tag = tagVon(d);
-    kopf = d.toDateString() === addDays(jetzt, 1).toDateString() ? 'Morgen' : 'Nächste Woche';
-  }
-  const bl = bloeckeAm(tag, d);
-  if (!bl.length) return '';
-  let html = `<div class="gruppe-titel"><span>${kopf} · ${WT_LANG[d.getDay()]}</span><span class="zahl">${daheim(tag, d) ? 'daheim' : `${bl.filter((b) => b.art === 'uni').length} Termine`}</span></div>`;
-  let rows = '';
-  let ende = null;
-  for (const b of bl) {
-    if (ende !== null && b.art !== 'essen' && min(b.von) - ende >= 45) rows += `<div class="w-luecke">frei · ${dauer(min(b.von) - ende)}</div>`;
-    rows += zeileHtml(b, jetztM, istHeute, tag);
-    ende = Math.max(ende ?? 0, min(b.bis));
-  }
-  html += `<div class="gruppe w-zeitleiste${daheim(tag, d) ? ' w-daheim' : ''}">${rows}</div>`;
-  return html;
+/* ---------- Ziele ---------- */
+const ZIELE = { gym: { name: 'Gym', schritt: 1, einheit: '×', std: 3 }, cardio: { name: 'Cardio', schritt: 15, einheit: 'min', std: 60 } };
+const ziel = (k) => (D().ziele || []).find((z) => z.id === k)?.wert ?? ZIELE[k].std;
+function zielAendern(k, richtung) {
+  const w = Math.max(0, ziel(k) + richtung * ZIELE[k].schritt);
+  if ((D().ziele || []).some((z) => z.id === k)) aendereOp('woche.json', { liste: 'ziele', ids: [k], felder: { wert: w } }, 'Ziel geändert', true).catch(() => {});
+  else aendereOp('woche.json', { liste: 'ziele', neu: { id: k, wert: w } }, 'Ziel geändert', true).catch(() => {});
+  haptik();
+  render();
 }
 
-/* ---------- Woche als Raster ---------- */
-const START = 8 * 60; const ENDE = 22 * 60; const PX = 0.62;
-function rasterHtml() {
-  const jetzt = new Date();
-  const tagH = tagVon(jetzt);
-  const jetztM = jetzt.getHours() * 60 + jetzt.getMinutes();
-  // Am Wochenende zeigt das Raster schon die kommende Woche
-  const basis = tagH > 5 ? addDays(montag(jetzt), 7) : jetzt;
-  const mo = montag(basis);
-  const h = (ENDE - START) * PX;
-  let achse = '';
-  for (let m = START; m <= ENDE; m += 120) achse += `<span style="top:${(m - START) * PX}px">${m / 60}</span>`;
-  let spalten = '';
-  for (let t = 1; t <= 5; t++) {
-    const bl = bloeckeAm(t, basis);
-    const zu = daheim(t, basis);
-    const kloetze = bl.map((b) => {
-      const von = Math.max(min(b.von), START); const bis = Math.min(min(b.bis), ENDE);
-      const hoehe = (bis - von) * PX;
-      const klein = hoehe < 30;
-      if (b.art === 'essen') return `<button class="w-klotz art-essen" data-block="${esc(b.id)}" style="top:${(von - START) * PX}px;height:${hoehe}px">${icon('besteck', 10, 2.2)}</button>`;
-      return `<button class="w-klotz${klasse(b)}${klein ? ' klein' : ''}" data-block="${esc(b.id)}" style="top:${(von - START) * PX}px;height:${hoehe - 2}px;${stil(b)}"><b>${esc(kurz(b))}</b>${!klein && (b.typ || (b.art === 'lernen' && b.modul)) ? `<span>${esc(b.typ || 'selbst')}</span>` : ''}</button>`;
-    }).join('');
-    const linie = t === tagH && jetztM > START && jetztM < ENDE ? `<i class="w-jetzt" style="top:${(jetztM - START) * PX}px"></i>` : '';
-    const dt = addDays(mo, t - 1);
-    spalten += `<div class="w-spalte${t === tagH ? ' heute' : ''}${zu ? ' zu' : ''}"><div class="w-kopf">${WT[t % 7]}<span>${dt.getDate()}.</span></div><div class="w-flaeche" style="height:${h}px">${kloetze}${linie}</div></div>`;
+/* ---------- Tagesansicht ---------- */
+const T0 = 7 * 60; const T1 = 22 * 60 + 30; const PX = 1.15; const RASTER = 15;
+const y = (m) => (m - T0) * PX;
+function luecken(bl) {
+  const res = [];
+  let ende = 8 * 60;
+  for (const b of bl) {
+    if (min(b.von) - ende >= 30) res.push([ende, min(b.von)]);
+    ende = Math.max(ende, min(b.bis));
   }
-  return `<div class="w-raster" style="--std:${60 * PX}px"><div class="w-achse" style="height:${h}px">${achse}</div>${spalten}</div>
-  <div class="w-legende"><span><i class="l-uni"></i>Uni</span><span><i class="l-lernen"></i>Selbst lernen</span><span><i class="l-flex"></i>flexibel</span></div>`;
+  if (22 * 60 - ende >= 30) res.push([ende, 22 * 60]);
+  return res;
+}
+function blockHtml(b, tag) {
+  const von = min(b.von); const bis = min(b.bis);
+  const h = Math.max((bis - von) * PX, 22);
+  const klein = h < 44;
+  let zweite = `${b.von}–${b.bis}${b.ort ? ` · ${esc(b.ort)}` : ''}`;
+  if (b.offen && !daheim(tag)) { const n = offenDieseWoche().length; zweite = `${b.von}–${b.bis} · ${n ? `${n} offen` : 'nichts offen'}`; }
+  const li = b.liste && listeVon(b.liste);
+  let liHtml = '';
+  if (li && !klein && h >= 66) {
+    const f = fortschritt(li.id);
+    liHtml = `<span class="w-blk-liste" data-liste="${esc(li.id)}">${icon(f.lauf?.ende ? 'check' : 'liste', 13, 2.4)}${esc(li.titel)} ${f.lauf?.ende ? 'fertig' : `${f.k}/${f.n}`}</span>`;
+  }
+  return `<div class="w-blk${b.gesperrt ? ' fix' : ''}${klein ? ' klein' : ''} art-${b.art}" data-block="${esc(b.id)}" style="top:${y(von)}px;height:${h - 3}px;--c:${farbe(b)}">
+    <div class="w-blk-zeile"><b>${esc(titel(b))}</b>${b.gesperrt ? icon('schloss', 12, 2.4) : ''}</div>
+    ${klein ? '' : `<span>${zweite}</span>`}${liHtml}${b.gesperrt ? '' : '<i class="w-griff"></i>'}</div>`;
+}
+function tagHtml(tag) {
+  const d = addDays(montag(basis()), tag - 1);
+  const bl = bloeckeAm(tag);
+  const jetzt = new Date();
+  const istHeute = isoDate(d) === isoDate(jetzt);
+  const jm = jetzt.getHours() * 60 + jetzt.getMinutes();
+  const frei = luecken(bl);
+  const freiMin = frei.reduce((s, [a, b]) => s + b - a, 0);
+  let linien = '';
+  for (let m = T0; m <= T1; m += 60) linien += `<div class="w-std" style="top:${y(m)}px"><span>${pad(m / 60)}</span></div>`;
+  const freiHtml = frei.map(([a, b]) => `<button class="w-frei" data-frei="${a}-${b}" style="top:${y(a) + 2}px;height:${(b - a) * PX - 5}px">${icon('plus', 14, 2.6)}<span>${hm(a)}–${hm(b)} · ${dauer(b - a)} frei</span></button>`).join('');
+  const jetztHtml = istHeute && jm > T0 && jm < T1 ? `<i class="w-jetzt" style="top:${y(jm)}px"></i>` : '';
+  return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${daheim(tag) ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>
+  <div class="w-tag${daheim(tag) ? ' zu' : ''}" id="w-tag" data-tag="${tag}" style="height:${y(T1)}px">${linien}${freiHtml}${bl.map((b) => blockHtml(b, tag)).join('')}${jetztHtml}</div>`;
+}
+function tageHtml() {
+  const mo = montag(basis());
+  const heute = isoDate(new Date());
+  const H = 46; const s = H / (22 * 60 - 8 * 60);
+  let html = '<div class="w-tage">';
+  for (let t = 1; t <= 5; t++) {
+    const d = addDays(mo, t - 1);
+    const striche = bloeckeAm(t).filter((b) => b.art !== 'essen').map((b) => `<i style="top:${Math.max(0, (min(b.von) - 480) * s)}px;height:${Math.max(2, (min(b.bis) - min(b.von)) * s - 1)}px;background:${farbe(b)}"></i>`).join('');
+    html += `<button class="w-tagknopf${t === sitz.tag ? ' an' : ''}${isoDate(d) === heute ? ' heute' : ''}" data-tagwahl="${t}"><b>${WT[t % 7]}</b><span>${d.getDate()}</span><div class="w-mini" style="height:${H}px">${striche}</div></button>`;
+  }
+  return `${html}</div>`;
+}
+function bilanzHtml() {
+  let uni = 0; let lernen = 0; let gym = 0; let cardio = 0; let abende = 0;
+  for (let t = 1; t <= 5; t++) {
+    const bl = bloeckeAm(t);
+    if (daheim(t)) continue;
+    for (const b of bl) {
+      const m = min(b.bis) - min(b.von);
+      if (b.art === 'uni') uni += m;
+      else if (b.art === 'lernen') lernen += m;
+      else if (b.art === 'gym') gym += 1;
+      else if (b.art === 'cardio') cardio += m;
+    }
+    if (!bl.some((b) => b.art !== 'frei' && min(b.bis) > 18 * 60 + 30)) abende += 1;
+  }
+  const ist = { gym, cardio };
+  const zeile = (name, wert, extra = '') => `<div class="w-bil"><span>${name}</span><b>${wert}</b>${extra}</div>`;
+  const zielZeile = (k) => {
+    const z = ziel(k); const i = ist[k];
+    const anteil = z ? Math.min(1, i / z) : 1;
+    return `<div class="w-bil ziel${i >= z ? ' ok' : ''}"><span>${ZIELE[k].name}</span><b>${i}${k === 'cardio' ? ' min' : '×'} <small>von ${z}${k === 'cardio' ? ' min' : ''}</small></b>
+      <div class="w-stepper"><button data-ziel="${k}" data-r="-1" aria-label="Ziel senken">−</button><button data-ziel="${k}" data-r="1" aria-label="Ziel erhöhen">+</button></div>
+      <div class="w-bil-balken"><i style="width:${anteil * 100}%"></i></div></div>`;
+  };
+  return `<div class="gruppe-titel"><span>Wochenbilanz</span></div><div class="gruppe w-bilanz">
+    ${zeile('Uni-Termine', stunden(uni))}${zeile('Selbst lernen', stunden(lernen))}${zielZeile('gym')}${zielZeile('cardio')}${zeile('Freie Abende', `${abende} von 5`)}</div>`;
+}
+function heimHtml() {
+  const an = heimDiese();
+  return `<div class="gruppe"><button class="zeile w-heim" data-heim><span class="haupt">Diese Woche heimfahren<small>${an ? 'Heimfahrt-Blöcke an, Freitag daheim' : 'Aus: normale Woche in Garching'}</small></span><span class="schalter${an ? ' an' : ''}"></span></button></div>`;
+}
+
+/* ---------- Render ---------- */
+export function render() {
+  const el = $('woche-inhalt');
+  if (!el) return;
+  if (!sitz.tag) sitz.tag = Math.min(tagVon(new Date()), 5) > 0 && tagVon(new Date()) <= 5 ? tagVon(new Date()) : 1;
+  const scroll = window.scrollY;
+  el.innerHTML = tageHtml() + tagHtml(sitz.tag) + bilanzHtml() + heimHtml() + listenHtml();
+  window.scrollTo(0, scroll);
+}
+
+/* ---------- Ziehen: verschieben und Dauer ändern ---------- */
+let zug = null;
+function zugStart(e) {
+  const blk = e.target.closest('.w-blk');
+  if (!blk || blk.classList.contains('fix') || e.target.closest('[data-liste]')) return;
+  const b = (D().bloecke || []).find((x) => x.id === blk.dataset.block);
+  if (!b) return;
+  const modus = e.target.closest('.w-griff') ? 'dauer' : 'schieben';
+  zug = { blk, b, modus, y0: e.clientY, x0: e.clientX, aktiv: modus === 'dauer', von: min(b.von), bis: min(b.bis), id: e.pointerId };
+  if (zug.aktiv) aktivieren();
+  else zug.timer = setTimeout(aktivieren, 320);
+}
+function aktivieren() {
+  if (!zug) return;
+  zug.aktiv = true;
+  zug.blk.classList.add('zieht');
+  try { zug.blk.setPointerCapture(zug.id); } catch { /* egal */ }
+  haptik();
+}
+function zugBewegung(e) {
+  if (!zug) return;
+  const dy = e.clientY - zug.y0;
+  if (!zug.aktiv) {
+    if (Math.abs(dy) > 8 || Math.abs(e.clientX - zug.x0) > 8) { clearTimeout(zug.timer); zug = null; }
+    return;
+  }
+  const dm = Math.round(dy / PX / RASTER) * RASTER;
+  if (zug.modus === 'schieben') {
+    const laenge = zug.bis - zug.von;
+    const v = Math.min(Math.max(zug.von + dm, 6 * 60), 23 * 60 - laenge);
+    zug.neuVon = v; zug.neuBis = v + laenge;
+  } else {
+    zug.neuVon = zug.von;
+    zug.neuBis = Math.min(Math.max(zug.bis + dm, zug.von + RASTER), 23 * 60);
+  }
+  zug.blk.style.top = `${y(zug.neuVon)}px`;
+  zug.blk.style.height = `${(zug.neuBis - zug.neuVon) * PX - 3}px`;
+  const sp = zug.blk.querySelector(':scope > span');
+  if (sp) sp.textContent = `${hm(zug.neuVon)}–${hm(zug.neuBis)}`;
+}
+function zugEnde() {
+  if (!zug) return;
+  clearTimeout(zug.timer);
+  const z = zug;
+  zug = null;
+  if (!z.aktiv) return;
+  sitz.nachZug = Date.now();
+  z.blk.classList.remove('zieht');
+  if (z.neuVon == null || (z.neuVon === z.von && z.neuBis === z.bis)) { render(); return; }
+  aendereOp('woche.json', { liste: 'bloecke', ids: [z.b.id], felder: { von: hm(z.neuVon), bis: hm(z.neuBis) } }, 'Block verschoben').catch(() => {});
+  haptik();
+  render();
+}
+
+/* ---------- Blatt: Block bearbeiten oder anlegen ---------- */
+function blockBlatt(id, vorlage) {
+  const b = id ? (D().bloecke || []).find((x) => x.id === id) : null;
+  if (id && !b) return;
+  sitz.neu = !b;
+  sitz.entwurf = b ? { ...b } : { id: uid('b'), tag: sitz.tag, art: 'cardio', titel: '', ...vorlage };
+  zeichneBlock();
+  ctx.oeffne('blatt-wblock');
+}
+function zeichneBlock() {
+  const e = sitz.entwurf;
+  const mod = Object.keys(module());
+  const chips = (name, liste, wert) => `<div class="chips w-chips" data-feld="${name}">${liste.map(([k, n, f]) => `<button class="chip${wert === k ? ' an' : ''}" data-w="${esc(k)}"${f ? ` style="--c:${f}"` : ''}>${esc(n)}</button>`).join('')}</div>`;
+  $('wb-titel').textContent = sitz.neu ? 'Neuer Block' : titel(e);
+  let html = `<div class="unterlabel">Art</div>${chips('art', ARTEN.map(([k, n, f]) => [k, n, f]), e.art)}`;
+  if (e.art === 'uni' || e.art === 'lernen') html += `<div class="unterlabel">Modul</div>${chips('modul', [['', 'Keins'], ...mod.map((m) => [m, m, modulFarbe(m)])], e.modul || '')}`;
+  if (e.art === 'uni') html += `<div class="unterlabel">Typ</div>${chips('typ', [['VO', 'Vorlesung'], ['ZÜ', 'Zentralübung'], ['TÜ', 'Tutorübung']], e.typ)}`;
+  else html += `<div class="gruppe w-feldgr"><div class="zeile"><input class="feld" data-f="titel" value="${esc(e.titel || '')}" placeholder="${esc(ART[e.art]?.name || 'Titel')}" autocomplete="off"></div></div>`;
+  html += `<div class="unterlabel">Tag</div>${chips('tag', [1, 2, 3, 4, 5].map((t) => [String(t), WT_LANG[t % 7].slice(0, 2)]), String(e.tag))}
+  <div class="gruppe w-feldgr"><div class="zeile"><span class="haupt">Beginn</span><input type="time" class="datumfeld" data-f="von" step="900" value="${e.von || ''}"></div>
+  <div class="zeile"><span class="haupt">Ende</span><input type="time" class="datumfeld" data-f="bis" step="900" value="${e.bis || ''}"></div>
+  <div class="zeile"><input class="feld" data-f="ort" value="${esc(e.ort || '')}" placeholder="Ort oder Notiz" autocomplete="off"></div></div>
+  <div class="unterlabel">Checkliste</div>${chips('liste', [['', 'Keine'], ...listen().map((l) => [l.id, l.titel, l.farbe])], e.liste || '')}
+  <div class="gruppe w-feldgr"><button class="zeile w-heim" data-fix><span class="haupt">Fixieren<small>Lässt sich dann nicht mehr verschieben</small></span><span class="schalter${e.gesperrt ? ' an' : ''}"></span></button></div>
+  ${e.nur ? `<p class="w-hinweis">${e.nur === 'heim' ? 'Erscheint nur in Wochen mit Heimfahrt.' : 'Erscheint nur, wenn du nicht heimfährst.'}</p>` : ''}
+  ${sitz.neu ? '' : '<button class="loeschknopf" id="wb-loeschen">Block löschen</button>'}`;
+  $('wb-inhalt').innerHTML = html;
+}
+function blockSichern() {
+  const e = sitz.entwurf;
+  if (!e) return;
+  if (!e.von || !e.bis || min(e.bis) <= min(e.von)) { toast('Ende muss nach dem Beginn liegen'); return; }
+  if (e.art === 'uni' && !e.modul) { toast('Bitte ein Modul wählen'); return; }
+  const sauber = { ...e };
+  for (const k of Object.keys(sauber)) if (sauber[k] === '' || sauber[k] == null || sauber[k] === false) delete sauber[k];
+  if (sauber.art !== 'uni') delete sauber.typ;
+  if (sauber.art !== 'uni' && sauber.art !== 'lernen') { delete sauber.modul; delete sauber.modul2; }
+  if (sitz.neu) aendereOp('woche.json', { liste: 'bloecke', neu: sauber }, 'Block angelegt').catch(() => {});
+  else {
+    const alt = (D().bloecke || []).find((x) => x.id === e.id) || {};
+    const weg = Object.keys(alt).filter((k) => !(k in sauber));
+    aendereOp('woche.json', { liste: 'bloecke', ids: [e.id], felder: sauber, weg }, 'Block geändert').catch(() => {});
+  }
+  sitz.tag = e.tag;
+  ctx.schliesse();
+  render();
 }
 function listenHtml() {
   const ls = listen();
@@ -224,56 +339,6 @@ function listenHtml() {
     return `<button class="zeile w-li-zeile" data-liste="${esc(li.id)}" style="--c:${li.farbe || '#8e8e93'}"><span class="w-li-ic">${icon('liste', 17, 2.3)}</span><span class="haupt">${esc(li.titel)}</span><span class="neben">${info}</span>${icon('pfeil', 16, 2.4)}</button>`;
   }).join('')}<button class="zeile w-li-zeile neu" data-neue-liste><span class="w-li-ic">${icon('plus', 16, 2.6)}</span><span class="haupt">Neue Checkliste</span></button></div>`;
 }
-function heimHtml() {
-  const t = tagVon(new Date());
-  if (t > 4) return '';
-  const an = heimDiese();
-  return `<div class="gruppe"><button class="zeile w-heim" data-heim><span class="w-li-ic" style="--c:${ART.heim.farbe}">${icon('haus', 17, 2.3)}</span><span class="haupt">Diese Woche heimfahren<small>${an ? 'Donnerstag ab 17:30, Freitag daheim' : 'Donnerstag nach der Uni'}</small></span><span class="schalter${an ? ' an' : ''}"></span></button></div>`;
-}
-
-/* ---------- Render ---------- */
-export function render() {
-  const el = $('woche-inhalt');
-  if (!el) return;
-  if (!(D().bloecke || []).length) {
-    el.innerHTML = `<div class="gruppe"><div class="leer"><span class="leer-ic" style="--lc:#bf5af2">${icon('kalender', 28, 2.2)}</span><b>Noch kein Wochenplan</b><span>Lege woche.json im Datenrepo an.</span></div></div>`;
-    return;
-  }
-  document.querySelectorAll('#woche-seg button').forEach((b) => b.classList.toggle('an', b.dataset.v === sitz.ansicht));
-  $('woche-seg').style.setProperty('--i', sitz.ansicht === 'heute' ? 0 : 1);
-  el.innerHTML = sitz.ansicht === 'heute'
-    ? heuteHtml() + heimHtml() + listenHtml()
-    : rasterHtml() + heimHtml();
-}
-
-/* ---------- Blatt: Block ---------- */
-function blockBlatt(id) {
-  const b = (D().bloecke || []).find((x) => x.id === id);
-  if (!b) return;
-  sitz.block = id;
-  const li = listen();
-  $('wb-titel').textContent = titel(b);
-  $('wb-inhalt').innerHTML = `<div class="w-b-kopf" style="--c:${farbe(b)}"><span class="w-pille">${esc(b.art === 'uni' ? b.modul : ART[b.art] ? b.titel : '')}</span><div><b>${WT_LANG[b.tag % 7]} · ${b.von}${b.art === 'heim' ? '' : `–${b.bis}`}</b>${b.ort ? `<span>${esc(b.ort)}</span>` : ''}${b.art === 'uni' && module()[b.modul] ? `<span>${esc(module()[b.modul].name)}</span>` : ''}</div></div>
-  ${eigen(b) ? `<div class="unterlabel">Zeit</div><div class="gruppe" style="margin-bottom:16px"><div class="zeile"><span class="haupt">Beginn</span><input type="time" class="datumfeld" id="wb-von" value="${b.von}"></div>${b.art === 'heim' ? '' : `<div class="zeile"><span class="haupt">Ende</span><input type="time" class="datumfeld" id="wb-bis" value="${b.bis}"></div>`}</div>
-  <div class="unterlabel">Checkliste</div><div class="chips" id="wb-listen" style="margin-bottom:8px"><button class="chip${!b.liste ? ' an' : ''}" data-l="">Keine</button>${li.map((l) => `<button class="chip${b.liste === l.id ? ' an' : ''}" data-l="${esc(l.id)}" style="--c:${l.farbe}">${esc(l.titel)}</button>`).join('')}</div>` : '<p class="w-hinweis">Uni-Termine stammen aus dem Stundenplan und lassen sich hier nicht verschieben.</p>'}`;
-  $('wb-sichern').style.visibility = eigen(b) ? '' : 'hidden';
-  ctx.oeffne('blatt-wblock');
-}
-function blockSichern() {
-  const b = (D().bloecke || []).find((x) => x.id === sitz.block);
-  if (!b) return;
-  const von = $('wb-von')?.value || b.von;
-  const bis = $('wb-bis')?.value || (b.art === 'heim' ? hm(min(von) + 30) : b.bis);
-  if (min(bis) <= min(von)) { toast('Ende liegt vor dem Beginn'); return; }
-  const l = document.querySelector('#wb-listen .chip.an')?.dataset.l ?? b.liste ?? '';
-  const felder = { von, bis };
-  const weg = [];
-  if (l) felder.liste = l; else weg.push('liste');
-  aendereOp('woche.json', { liste: 'bloecke', ids: [b.id], felder, weg }, 'Wochenplan geändert').catch(() => {});
-  ctx.schliesse();
-  render();
-}
-
 /* ---------- Blatt: Checkliste ---------- */
 function listeBlatt(id, bearbeiten = false) {
   sitz.liste = id;
@@ -326,27 +391,53 @@ export function init(c) {
   $('wl-zu').innerHTML = icon('x', 18, 2.4);
   $('wb-zu').innerHTML = icon('x', 18, 2.4);
   $('wb-sichern').innerHTML = icon('check', 19, 2.8);
-  $('woche-seg').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    sitz.ansicht = b.dataset.v;
-    try { localStorage.setItem('np-woche', sitz.ansicht); } catch { /* egal */ }
-    render();
-  });
-  try { sitz.ansicht = localStorage.getItem('np-woche') || 'heute'; } catch { /* egal */ }
-  $('woche-inhalt').addEventListener('click', (e) => {
+  const inh = $('woche-inhalt');
+  inh.addEventListener('click', (e) => {
+    if (Date.now() - sitz.nachZug < 400) return;
+    const st = e.target.closest('[data-ziel]');
+    if (st) { zielAendern(st.dataset.ziel, Number(st.dataset.r)); return; }
+    const tw = e.target.closest('[data-tagwahl]');
+    if (tw) { sitz.tag = Number(tw.dataset.tagwahl); haptik(); render(); return; }
     const l = e.target.closest('[data-liste]');
     if (l) { listeBlatt(l.dataset.liste); return; }
     if (e.target.closest('[data-heim]')) { heimUmschalten(); return; }
     if (e.target.closest('[data-neue-liste]')) { neueListe(); return; }
+    const fr = e.target.closest('[data-frei]');
+    if (fr) { const [a, b] = fr.dataset.frei.split('-').map(Number); blockBlatt(null, { tag: sitz.tag, von: hm(a), bis: hm(Math.min(b, a + 60)) }); return; }
     const b = e.target.closest('[data-block]');
     if (b) blockBlatt(b.dataset.block);
   });
+  inh.addEventListener('pointerdown', zugStart);
+  window.addEventListener('pointermove', zugBewegung);
+  window.addEventListener('pointerup', zugEnde);
+  window.addEventListener('pointercancel', zugEnde);
+  // Solange ein Block gezogen wird, darf die Seite nicht scrollen
+  document.addEventListener('touchmove', (e) => { if (zug?.aktiv) e.preventDefault(); }, { passive: false });
+  inh.addEventListener('contextmenu', (e) => { if (e.target.closest('.w-blk')) e.preventDefault(); });
   $('wb-sichern').onclick = blockSichern;
   $('wb-inhalt').addEventListener('click', (e) => {
-    const c = e.target.closest('#wb-listen .chip');
-    if (!c) return;
-    document.querySelectorAll('#wb-listen .chip').forEach((x) => x.classList.toggle('an', x === c));
+    const en = sitz.entwurf;
+    const ch = e.target.closest('.w-chips .chip');
+    if (ch) {
+      const feld = ch.closest('[data-feld]').dataset.feld;
+      let w = ch.dataset.w;
+      if (feld === 'tag') w = Number(w);
+      en[feld] = w;
+      if (feld === 'art' && w === 'uni' && !en.typ) en.typ = 'VO';
+      zeichneBlock();
+      return;
+    }
+    if (e.target.closest('[data-fix]')) { en.gesperrt = !en.gesperrt; zeichneBlock(); return; }
+    if (e.target.closest('#wb-loeschen')) {
+      if (!confirm(`„${titel(en)}“ löschen?`)) return;
+      aendereOp('woche.json', { liste: 'bloecke', ids: [en.id], felder: { geloescht: true, tag: 0 } }, 'Block gelöscht').catch(() => {});
+      ctx.schliesse();
+      render();
+    }
+  });
+  $('wb-inhalt').addEventListener('input', (e) => {
+    const f = e.target.dataset.f;
+    if (f && sitz.entwurf) sitz.entwurf[f] = e.target.value;
   });
   $('wl-bearbeiten').onclick = () => {
     if (sitz.bearbeiten) {
@@ -397,4 +488,8 @@ export function neueListe() {
   render();
   listeBlatt(li.id, true);
   setTimeout(() => { const n = $('wl-name'); n?.focus(); n?.select(); }, 350);
+}
+export function neuerBlock() {
+  const fr = luecken(bloeckeAm(sitz.tag))[0];
+  blockBlatt(null, fr ? { tag: sitz.tag, von: hm(fr[0]), bis: hm(Math.min(fr[1], fr[0] + 60)) } : { tag: sitz.tag, von: '18:00', bis: '19:00' });
 }
