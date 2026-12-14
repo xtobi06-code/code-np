@@ -34,7 +34,7 @@ const heimDiese = (d = basis()) => !!wocheEintrag(d)?.heim;
 // Donnerstag und Freitag gibt es zweimal: normale Woche und Heimfahrt-Woche.
 const HAT_VARIANTE = (tag) => tag >= 4;
 const wocheVariante = (d = basis()) => (heimDiese(d) ? 'heim' : 'bleiben');
-const varianteFuer = (tag) => (HAT_VARIANTE(tag) ? (sitz.variante || wocheVariante()) : null);
+const varianteFuer = (tag) => (HAT_VARIANTE(tag) ? wocheVariante() : null);
 const sichtbar = (b, v) => !b.nur || !v || b.nur === v;
 function bloeckeAm(tag, v = varianteFuer(tag)) {
   return (D().bloecke || []).filter((b) => b.tag === tag && !b.geloescht && sichtbar(b, v)).sort((a, b) => min(a.von) - min(b.von));
@@ -179,8 +179,8 @@ function tagHtml(tag) {
   const freiHtml = frei.map(([a, b]) => `<button class="w-frei" data-frei="${a}-${b}" style="top:${y(a) + 2}px;height:${(b - a) * PX - 5}px">${icon('plus', 14, 2.6)}<span>${hm(a)}–${hm(b)} · ${dauer(b - a)} frei</span></button>`).join('');
   const jetztHtml = istHeute && jm > T0 && jm < T1 ? `<i class="w-jetzt" style="top:${y(jm)}px"></i>` : '';
   const v = varianteFuer(tag);
-  const wahl = v ? `<div class="segment w-variante" style="--n:2;--i:${v === 'heim' ? 1 : 0}"><button data-variante="bleiben" class="${v === 'bleiben' ? 'an' : ''}">Normale Woche</button><button data-variante="heim" class="${v === 'heim' ? 'an' : ''}">Heimfahrt</button></div>` : '';
-  return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${!bl.length && v === 'heim' ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>${wahl}${v && v !== wocheVariante() ? `<p class="w-hinweis w-vorschau">Du bearbeitest die ${v === 'heim' ? 'Heimfahrt-Woche' : 'normale Woche'}. Diese Woche gilt die andere.</p>` : ''}
+  const wahl = v ? `<div class="segment w-variante" style="--n:2;--i:${v === 'heim' ? 1 : 0}"><button data-variante="bleiben" class="${v === 'bleiben' ? 'an' : ''}">In Garching</button><button data-variante="heim" class="${v === 'heim' ? 'an' : ''}">Diese Woche heim</button></div>` : '';
+  return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${!bl.length && v === 'heim' ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>${wahl}
   <div class="w-tag${daheim(tag) ? ' zu' : ''}" id="w-tag" data-tag="${tag}" style="height:${y(T1)}px">${linien}${freiHtml}${bl.map((b) => blockHtml(b, tag)).join('')}${jetztHtml}</div>`;
 }
 function tageHtml() {
@@ -191,7 +191,8 @@ function tageHtml() {
   for (let t = 1; t <= 5; t++) {
     const d = addDays(mo, t - 1);
     const striche = bloeckeAm(t, HAT_VARIANTE(t) ? wocheVariante() : null).filter((b) => b.art !== 'essen').map((b) => `<i style="top:${Math.max(0, (min(b.von) - 480) * s)}px;height:${Math.max(2, (min(b.bis) - min(b.von)) * s - 1)}px;background:${farbe(b)}"></i>`).join('');
-    html += `<button class="w-tagknopf${t === sitz.tag ? ' an' : ''}${isoDate(d) === heute ? ' heute' : ''}" data-tagwahl="${t}"><b>${WT[t % 7]}</b><span>${d.getDate()}</span><div class="w-mini" style="height:${H}px">${striche}</div></button>`;
+    const weg = HAT_VARIANTE(t) && wocheVariante() === 'heim' && !bloeckeAm(t).length;
+    html += `<button class="w-tagknopf${weg ? ' daheim' : ''}${t === sitz.tag ? ' an' : ''}${isoDate(d) === heute ? ' heute' : ''}" data-tagwahl="${t}"><b>${WT[t % 7]}</b><span>${d.getDate()}</span><div class="w-mini" style="height:${H}px">${striche}</div></button>`;
   }
   return `${html}</div>`;
 }
@@ -231,7 +232,7 @@ export function render() {
   if (!el) return;
   if (!sitz.tag) sitz.tag = Math.min(tagVon(new Date()), 5) > 0 && tagVon(new Date()) <= 5 ? tagVon(new Date()) : 1;
   const scroll = window.scrollY;
-  el.innerHTML = tageHtml() + tagHtml(sitz.tag) + bilanzHtml() + heimHtml() + listenHtml();
+  el.innerHTML = tageHtml() + tagHtml(sitz.tag) + bilanzHtml() + listenHtml();
   window.scrollTo(0, scroll);
 }
 
@@ -404,7 +405,7 @@ export function init(c) {
     const st = e.target.closest('[data-ziel]');
     if (st) { zielAendern(st.dataset.ziel, Number(st.dataset.r)); return; }
     const va = e.target.closest('[data-variante]');
-    if (va) { sitz.variante = va.dataset.variante === wocheVariante() ? null : va.dataset.variante; haptik(); render(); return; }
+    if (va) { if (va.dataset.variante !== wocheVariante()) heimUmschalten(); return; }
     const tw = e.target.closest('[data-tagwahl]');
     if (tw) { sitz.tag = Number(tw.dataset.tagwahl); haptik(); render(); return; }
     const l = e.target.closest('[data-liste]');
