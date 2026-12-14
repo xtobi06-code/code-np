@@ -258,14 +258,15 @@ body.glasapp.gescrollt::before { opacity: 1; }
 .w-blk-zeile b { font-size: 15.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-blk-zeile .ic { flex: none; color: var(--t3); }
 .w-blk > span { font-size: 13.5px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.w-blk.klein { flex-direction: row; align-items: center; padding-top: 0; padding-bottom: 0; }
-.w-blk.klein .w-blk-zeile b { font-size: 14px; }
+.w-blk.klein { justify-content: center; padding-top: 0; padding-bottom: 0; }
+.w-blk.klein .w-blk-zeile b { font-size: 14.5px; }
+.w-blk-zeile em { font-style: normal; font-size: 13px; color: var(--t2); white-space: nowrap; font-variant-numeric: tabular-nums; flex: none; }
 .w-blk.art-essen { background: var(--karte); box-shadow: inset 4px 0 0 var(--linie); }
 .w-blk.art-essen b { font-weight: 500; color: var(--t2); }
 .w-blk.zieht { z-index: 5; transform: scale(1.02); box-shadow: inset 4px 0 0 var(--c), 0 10px 30px rgba(0,0,0,.35); transition: none; }
-.w-griff { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; touch-action: none; }
-.w-griff::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 24px; height: 3px; margin-left: -12px; border-radius: 2px; background: var(--t3); opacity: .5; }
-.w-blk.klein .w-griff::after { display: none; }
+.w-griff { position: absolute; left: 50%; bottom: 0; width: 64px; margin-left: -32px; height: 16px; }
+.w-griff::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 26px; height: 4px; margin-left: -13px; border-radius: 2px; background: var(--t3); opacity: .55; }
+.w-blk.zieht.dauer .w-griff::after { background: var(--c); opacity: 1; width: 40px; margin-left: -20px; }
 .w-blk-liste { align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--text);
   background: color-mix(in srgb, var(--c) 22%, transparent); border-radius: 999px; padding: 3px 10px 3px 7px; }
 .w-jetzt { position: absolute; left: 38px; right: 0; height: 2px; background: #ff453a; z-index: 3; pointer-events: none; }

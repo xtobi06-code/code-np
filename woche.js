@@ -148,7 +148,7 @@ function luecken(bl) {
 function blockHtml(b, tag) {
   const von = min(b.von); const bis = min(b.bis);
   const h = Math.max((bis - von) * PX, 22);
-  const klein = h < 44;
+  const klein = h < 64;
   let zweite = `${b.von}–${b.bis}${b.ort ? ` · ${esc(b.ort)}` : ''}`;
   if (b.offen && !daheim(tag)) { const n = offenDieseWoche().length; zweite = `${b.von}–${b.bis} · ${n ? `${n} offen` : 'nichts offen'}`; }
   const li = b.liste && listeVon(b.liste);
@@ -158,8 +158,8 @@ function blockHtml(b, tag) {
     liHtml = `<span class="w-blk-liste" data-liste="${esc(li.id)}">${icon(f.lauf?.ende ? 'check' : 'liste', 13, 2.4)}${esc(li.titel)} ${f.lauf?.ende ? 'fertig' : `${f.k}/${f.n}`}</span>`;
   }
   return `<div class="w-blk${b.gesperrt ? ' fix' : ''}${klein ? ' klein' : ''} art-${b.art}" data-block="${esc(b.id)}" style="top:${y(von)}px;height:${h - 3}px;--c:${farbe(b)}">
-    <div class="w-blk-zeile"><b>${esc(titel(b))}</b>${b.gesperrt ? icon('schloss', 12, 2.4) : ''}</div>
-    ${klein ? '' : `<span>${zweite}</span>`}${liHtml}${b.gesperrt ? '' : '<i class="w-griff"></i>'}</div>`;
+    <div class="w-blk-zeile"><b>${esc(titel(b))}</b>${klein && h >= 30 ? `<em>${b.von}–${b.bis}</em>` : ''}${b.gesperrt ? icon('schloss', 12, 2.4) : ''}</div>
+    ${klein ? '' : `<span>${zweite}</span>`}${liHtml}${b.gesperrt || h < 50 ? '' : '<i class="w-griff"></i>'}</div>`;
 }
 function tagHtml(tag) {
   const d = addDays(montag(basis()), tag - 1);
@@ -237,14 +237,14 @@ function zugStart(e) {
   const b = (D().bloecke || []).find((x) => x.id === blk.dataset.block);
   if (!b) return;
   const modus = e.target.closest('.w-griff') ? 'dauer' : 'schieben';
-  zug = { blk, b, modus, y0: e.clientY, x0: e.clientX, aktiv: modus === 'dauer', von: min(b.von), bis: min(b.bis), id: e.pointerId };
-  if (zug.aktiv) aktivieren();
-  else zug.timer = setTimeout(aktivieren, 320);
+  // Beides erst nach kurzem Festhalten, damit beim Scrollen nichts verrutscht
+  zug = { blk, b, modus, y0: e.clientY, x0: e.clientX, aktiv: false, von: min(b.von), bis: min(b.bis), id: e.pointerId };
+  zug.timer = setTimeout(aktivieren, modus === 'dauer' ? 350 : 420);
 }
 function aktivieren() {
   if (!zug) return;
   zug.aktiv = true;
-  zug.blk.classList.add('zieht');
+  zug.blk.classList.add('zieht', zug.modus);
   try { zug.blk.setPointerCapture(zug.id); } catch { /* egal */ }
   haptik();
 }
@@ -266,7 +266,7 @@ function zugBewegung(e) {
   }
   zug.blk.style.top = `${y(zug.neuVon)}px`;
   zug.blk.style.height = `${(zug.neuBis - zug.neuVon) * PX - 3}px`;
-  const sp = zug.blk.querySelector(':scope > span');
+  const sp = zug.blk.querySelector(':scope > span') || zug.blk.querySelector('.w-blk-zeile em');
   if (sp) sp.textContent = `${hm(zug.neuVon)}–${hm(zug.neuBis)}`;
 }
 function zugEnde() {
@@ -276,7 +276,7 @@ function zugEnde() {
   zug = null;
   if (!z.aktiv) return;
   sitz.nachZug = Date.now();
-  z.blk.classList.remove('zieht');
+  z.blk.classList.remove('zieht', 'dauer', 'schieben');
   if (z.neuVon == null || (z.neuVon === z.von && z.neuBis === z.bis)) { render(); return; }
   aendereOp('woche.json', { liste: 'bloecke', ids: [z.b.id], felder: { von: hm(z.neuVon), bis: hm(z.neuBis) } }, 'Block verschoben').catch(() => {});
   haptik();
