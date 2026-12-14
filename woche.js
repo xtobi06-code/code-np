@@ -190,7 +190,7 @@ function tagHtml(tag) {
 function tageHtml() {
   const mo = montag(basis());
   const heute = isoDate(new Date());
-  const H = 46; const s = H / (22 * 60 - 8 * 60);
+  const H = 64; const s = H / (22 * 60 - 8 * 60);
   let html = '<div class="w-tage">';
   for (let t = 1; t <= 5; t++) {
     const d = addDays(mo, t - 1);

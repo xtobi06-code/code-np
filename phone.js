@@ -12,7 +12,7 @@ import { headerText, esc, euro, euro0, uid, isoZeit, isoDate, fmtDM, fmtWtDM, pa
 
 const $ = (id) => document.getElementById(id);
 const DATEIEN = ['einstellungen.json', 'regeln.json', 'aufgaben.json', 'einkauf.json', 'kosten.json', 'kategorien.json', 'dauerkosten.json', 'woche.json'];
-const TABS = ['todos', 'woche', 'einkauf', 'finanzen'];
+const TABS = ['woche', 'todos', 'einkauf', 'finanzen'];
 const TITEL = { finanzen: 'Finanzen', einkauf: 'Einkauf', todos: 'To-dos', woche: 'Woche' };
 const TAB_FARBE = { woche: '#bf5af2', todos: '#0a84ff', einkauf: '#ff9f0a', finanzen: '#30d158' };
 const TINT = { woche: 'rgba(175, 82, 222, .17)', todos: 'rgba(0, 122, 255, .17)', einkauf: 'rgba(255, 149, 0, .17)', finanzen: 'rgba(52, 199, 89, .17)' };
