@@ -17,7 +17,7 @@ const tagVon = (d) => d.getDay() || 7;
 const TYP = { VO: 'Vorlesung', 'ZÜ': 'Zentralübung', 'TÜ': 'Tutorübung' };
 const ARTEN = [
   ['uni', 'Uni', '#64d2ff'], ['lernen', 'Lernen', '#5e5ce6'], ['gym', 'Gym', '#ff375f'], ['cardio', 'Cardio', '#30d158'],
-  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['packen', 'Packen', '#30b0c7'], ['fertig', 'Fertigmachen', '#ac8e68'], ['sonst', 'Sonstiges', '#8e8e93'],
+  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['packen', 'Packen', '#30b0c7'], ['fertig', 'Fertigmachen', '#2f855a'], ['sonst', 'Sonstiges', '#8e8e93'],
 ];
 const ART = Object.fromEntries(ARTEN.map(([k, n, f]) => [k, { name: n, farbe: f }]));
 const farbe = (b) => ((b.art === 'uni' || b.art === 'lernen') && b.modul ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
