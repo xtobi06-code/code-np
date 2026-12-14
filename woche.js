@@ -179,7 +179,7 @@ function tagHtml(tag) {
   const freiHtml = frei.map(([a, b]) => `<button class="w-frei" data-frei="${a}-${b}" style="top:${y(a) + 2}px;height:${(b - a) * PX - 5}px">${icon('plus', 14, 2.6)}<span>${hm(a)}–${hm(b)} · ${dauer(b - a)} frei</span></button>`).join('');
   const jetztHtml = istHeute && jm > T0 && jm < T1 ? `<i class="w-jetzt" style="top:${y(jm)}px"></i>` : '';
   const v = varianteFuer(tag);
-  const wahl = v ? `<div class="segment w-variante" style="--n:2;--i:${v === 'heim' ? 1 : 0}"><button data-variante="bleiben" class="${v === 'bleiben' ? 'an' : ''}">In Garching</button><button data-variante="heim" class="${v === 'heim' ? 'an' : ''}">Diese Woche heim</button></div>` : '';
+  const wahl = v ? `<div class="segment w-variante" style="--n:2;--i:${v === 'heim' ? 1 : 0}"><button data-variante="bleiben" class="${v === 'bleiben' ? 'an' : ''}">Garching</button><button data-variante="heim" class="${v === 'heim' ? 'an' : ''}">Moosbach</button></div>` : '';
   return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${!bl.length && v === 'heim' ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>${wahl}
   <div class="w-tag${daheim(tag) ? ' zu' : ''}" id="w-tag" data-tag="${tag}" style="height:${y(T1)}px">${linien}${freiHtml}${bl.map((b) => blockHtml(b, tag)).join('')}${jetztHtml}</div>`;
 }
