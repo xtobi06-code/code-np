@@ -17,7 +17,7 @@ const tagVon = (d) => d.getDay() || 7;
 const TYP = { VO: 'Vorlesung', 'ZÜ': 'Zentralübung', 'TÜ': 'Tutorübung' };
 const ARTEN = [
   ['uni', 'Uni', '#64d2ff'], ['lernen', 'Lernen', '#5e5ce6'], ['gym', 'Gym', '#ff375f'], ['cardio', 'Cardio', '#30d158'],
-  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['packen', 'Packen', '#30b0c7'], ['sonst', 'Sonstiges', '#8e8e93'],
+  ['frei', 'Freizeit', '#ff9f0a'], ['essen', 'Essen', '#98989d'], ['heim', 'Heimfahrt', '#bf5af2'], ['packen', 'Packen', '#30b0c7'], ['fertig', 'Fertigmachen', '#ffd60a'], ['sonst', 'Sonstiges', '#8e8e93'],
 ];
 const ART = Object.fromEntries(ARTEN.map(([k, n, f]) => [k, { name: n, farbe: f }]));
 const farbe = (b) => ((b.art === 'uni' || b.art === 'lernen') && b.modul ? modulFarbe(b.modul) : ART[b.art]?.farbe || '#8e8e93');
@@ -138,17 +138,42 @@ function zielAendern(k, richtung) {
 }
 
 /* ---------- Tagesansicht ---------- */
-const T0 = 7 * 60; const T1 = 22 * 60 + 30; const PX = 1.15; const RASTER = 15;
+const T0 = 6 * 60; const T1 = 24 * 60; const PX = 1.15; const RASTER = 15;
 const y = (m) => (m - T0) * PX;
-function luecken(bl) {
+const SCHLAF = 8 * 60;
+
+/* ---------- Tagesrahmen: Aufstehen fest pro Tag, Schlafen = nächstes Aufstehen minus 8 h ---------- */
+const rahmenId = (tag, v = varianteFuer(tag)) => (v === 'heim' ? `${tag}-heim` : String(tag));
+function aufstehen(tag, v = varianteFuer(tag)) {
+  const r = (D().rahmen || []).find((x) => x.id === rahmenId(tag, v));
+  if (r?.auf) return min(r.auf);
+  const erster = bloeckeAm(tag, v)[0];
+  return erster ? Math.max(T0, min(erster.von) - 90) : null;
+}
+function schlafen(tag, v = varianteFuer(tag)) {
+  if (aufstehen(tag, v) == null) return null;
+  // Donnerstag in Moosbach-Woche und Freitag: kein Unitag danach, also 16 h nach dem Aufstehen
+  const morgen = tag < 5 ? aufstehen(tag + 1, tag + 1 >= 4 ? wocheVariante() : null) : null;
+  return morgen != null ? morgen + 24 * 60 - SCHLAF : aufstehen(tag, v) + 16 * 60;
+}
+function aufstehenSetzen(tag, wert) {
+  const id = rahmenId(tag);
+  if ((D().rahmen || []).some((x) => x.id === id)) aendereOp('woche.json', { liste: 'rahmen', ids: [id], felder: { auf: wert } }, 'Aufstehen geändert', true).catch(() => {});
+  else aendereOp('woche.json', { liste: 'rahmen', neu: { id, auf: wert } }, 'Aufstehen geändert', true).catch(() => {});
+  render();
+}
+function luecken(bl, tag) {
   const res = [];
-  let ende = 8 * 60;
+  const a = tag ? aufstehen(tag) : null;
+  const z = tag && schlafen(tag) != null ? Math.min(schlafen(tag), T1) : null;
+  let ende = a ?? 8 * 60;
+  const schluss = z ?? 22 * 60;
   for (const b of bl) {
-    if (min(b.von) - ende >= 30) res.push([ende, min(b.von)]);
+    if (min(b.von) - ende >= 30) res.push([ende, Math.min(min(b.von), schluss)]);
     ende = Math.max(ende, min(b.bis));
   }
-  if (22 * 60 - ende >= 30) res.push([ende, 22 * 60]);
-  return res;
+  if (schluss - ende >= 30) res.push([ende, schluss]);
+  return res.filter(([x, w]) => w - x >= 30);
 }
 function blockHtml(b, tag) {
   const von = min(b.von); const bis = min(b.bis);
@@ -176,7 +201,14 @@ function tagHtml(tag) {
   const jetzt = new Date();
   const istHeute = isoDate(d) === isoDate(jetzt);
   const jm = jetzt.getHours() * 60 + jetzt.getMinutes();
-  const frei = luecken(bl);
+  const frei = luecken(bl, tag);
+  const auf = bl.length ? aufstehen(tag) : null;
+  const zuBettEcht = bl.length ? schlafen(tag) : null;
+  const zuBett = zuBettEcht == null ? null : Math.min(zuBettEcht, T1);
+  const rahmenHtml = auf == null ? '' : `<div class="w-rahmen auf" style="top:${y(auf)}px"><span>${icon('wecker', 13, 2.3)}Aufstehen <input type="time" step="900" class="w-aufzeit" data-auf="${tag}" value="${hm(auf)}"></span></div>
+    <div class="w-nacht" style="top:0;height:${y(auf)}px"></div>
+    <div class="w-rahmen ab" style="top:${y(zuBett)}px"><span>${icon('mond', 13, 2.3)}Schlafen ${hm(zuBettEcht % 1440)}<small>8 h Schlaf</small></span></div>
+    <div class="w-nacht" style="top:${y(zuBett)}px;height:${y(T1) - y(zuBett)}px"></div>`;
   const freiMin = frei.reduce((s, [a, b]) => s + b - a, 0);
   let linien = '';
   for (let m = T0; m <= T1; m += 60) linien += `<div class="w-std" style="top:${y(m)}px"><span>${pad(m / 60)}</span></div>`;
@@ -185,7 +217,7 @@ function tagHtml(tag) {
   const v = varianteFuer(tag);
   const wahl = v ? `<div class="segment w-variante" style="--n:2;--i:${v === 'heim' ? 1 : 0}"><button data-variante="bleiben" class="${v === 'bleiben' ? 'an' : ''}">Garching</button><button data-variante="heim" class="${v === 'heim' ? 'an' : ''}">Moosbach</button></div>` : '';
   return `<div class="w-tagkopf"><div><b>${WT_LANG[tag % 7]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${istHeute ? ' · heute' : ''}</span></div><span class="w-tagsumme">${!bl.length && v === 'heim' ? 'daheim' : `${dauer(freiMin)} frei`}</span></div>${wahl}
-  <div class="w-tag${daheim(tag) ? ' zu' : ''}" id="w-tag" data-tag="${tag}" style="height:${y(T1)}px">${linien}${freiHtml}${bl.map((b) => blockHtml(b, tag)).join('')}${jetztHtml}</div>`;
+  <div class="w-tag${daheim(tag) ? ' zu' : ''}" id="w-tag" data-tag="${tag}" style="height:${y(T1)}px">${linien}${rahmenHtml}${freiHtml}${bl.map((b) => blockHtml(b, tag)).join('')}${jetztHtml}</div>`;
 }
 function tageHtml() {
   const mo = montag(basis());
@@ -421,6 +453,10 @@ export function init(c) {
     const b = e.target.closest('[data-block]');
     if (b) blockBlatt(b.dataset.block);
   });
+  inh.addEventListener('change', (e) => {
+    const a = e.target.closest('[data-auf]');
+    if (a && a.value) aufstehenSetzen(Number(a.dataset.auf), a.value);
+  });
   inh.addEventListener('pointerdown', zugStart);
   window.addEventListener('pointermove', zugBewegung);
   window.addEventListener('pointerup', zugEnde);
@@ -504,6 +540,6 @@ export function neueListe() {
   setTimeout(() => { const n = $('wl-name'); n?.focus(); n?.select(); }, 350);
 }
 export function neuerBlock() {
-  const fr = luecken(bloeckeAm(sitz.tag))[0];
+  const fr = luecken(bloeckeAm(sitz.tag), sitz.tag)[0];
   blockBlatt(null, fr ? { tag: sitz.tag, von: hm(fr[0]), bis: hm(Math.min(fr[1], fr[0] + 60)) } : { tag: sitz.tag, von: '18:00', bis: '19:00' });
 }
